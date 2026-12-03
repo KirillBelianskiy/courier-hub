@@ -1,0 +1,4 @@
+-- TODO: EXPLAIN (ANALYZE, BUFFERS) for sql/queries/courier_performance.sql.
+-- Hold a selective week and a broad term fixed across timings.
+-- Compare buffer usage, aggregation/join plan and execution time before/after
+-- the candidate finished_at index.

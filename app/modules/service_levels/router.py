@@ -1,0 +1,76 @@
+"""HTTP contracts for service levels."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Query
+
+from app.common.pagination import Page
+from app.common.schemas import EntityId
+from app.core.dependencies import CustomerOrDispatcherActor, DispatcherActor
+from app.core.http import error_responses
+from app.modules.dependencies import ServiceLevelServiceDep
+from app.modules.service_levels.schemas import (
+    ServiceLevelCreate,
+    ServiceLevelQuery,
+    ServiceLevelRead,
+    ServiceLevelUpdate,
+)
+
+router = APIRouter(prefix="/service-levels", tags=["Service levels"])
+
+
+@router.post(
+    "",
+    status_code=201,
+    responses=error_responses(401, 403, 409, 503),
+    openapi_extra={"x-roles": ["DISPATCHER"]},
+)
+async def create_service_level(
+    actor: DispatcherActor, payload: ServiceLevelCreate, service: ServiceLevelServiceDep
+) -> ServiceLevelRead:
+    """Create a delivery offer with weight and time terms."""
+    raise NotImplementedError
+
+
+@router.get(
+    "",
+    status_code=200,
+    responses=error_responses(401, 403, 503),
+    openapi_extra={"x-roles": ["CUSTOMER", "DISPATCHER"]},
+)
+async def list_service_levels(
+    actor: CustomerOrDispatcherActor,
+    query: Annotated[ServiceLevelQuery, Query()],
+    service: ServiceLevelServiceDep,
+) -> Page[ServiceLevelRead]:
+    """List visible service levels by activation state."""
+    raise NotImplementedError
+
+
+@router.get(
+    "/{id}",
+    status_code=200,
+    responses=error_responses(401, 403, 404, 503),
+    openapi_extra={"x-roles": ["CUSTOMER", "DISPATCHER"]},
+)
+async def get_service_level(
+    actor: CustomerOrDispatcherActor, id: EntityId, service: ServiceLevelServiceDep
+) -> ServiceLevelRead:
+    """Read a visible delivery offer and its terms."""
+    raise NotImplementedError
+
+
+@router.put(
+    "/{id}",
+    status_code=200,
+    responses=error_responses(401, 403, 404, 409, 503),
+    openapi_extra={"x-roles": ["DISPATCHER"]},
+)
+async def update_service_level(
+    actor: DispatcherActor,
+    id: EntityId,
+    payload: ServiceLevelUpdate,
+    service: ServiceLevelServiceDep,
+) -> ServiceLevelRead:
+    """Update catalog attributes while protecting terms used by existing orders."""
+    raise NotImplementedError

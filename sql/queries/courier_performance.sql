@@ -1,0 +1,8 @@
+-- TODO: count terminal successes and failures per actual courier.
+-- Inputs: local date_from inclusive and date_to exclusive converted to UTC
+-- timestamps; report direction, limit and offset.
+-- Result: courier_id, successful, failed. Sort by courier_id by default.
+-- Sources: courier_profiles, courier_assignments, delivery_attempts.
+-- Constructs: prefilter outcomes by finished_at, JOIN through assignment_id,
+-- LEFT JOIN the aggregates to profiles to show zero outcomes, GROUP BY and
+-- filtered COUNT. Keep historical profiles even when their accounts are inactive.

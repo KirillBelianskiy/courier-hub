@@ -1,0 +1,9 @@
+-- TODO: list CREATED orders waiting for manual assignment.
+-- Inputs: destination_zone_id bigint optional, as_of timestamptz,
+--         sort field, direction, limit and offset.
+-- Result: order summary fields (id, customer_id, pickup_address_id, dropoff_address_id,
+-- service_level_id, status, created_at, due_at), parcel_count, total_weight_kg,
+-- is_overdue. Query the count against the same filters.
+-- Sources: delivery_orders, courier_assignments, addresses, parcels.
+-- Constructs: NOT EXISTS anti-join for active assignment, JOIN pickup revision for customer_id and
+-- destination revision for its zone, grouped parcel subquery for count and summed weight.

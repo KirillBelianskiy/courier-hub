@@ -1,0 +1,9 @@
+-- TODO: materialized view courier.mv_zone_daily_statistics.
+-- Purpose: cache historical daily outcomes per destination zone and service level.
+-- Inputs: no runtime parameters; the definition uses the deployment's city timezone.
+-- Columns: day, destination_zone_id, service_level_id, successful, failed, on_time.
+-- Sources: delivery_attempts, delivery_orders, addresses.
+-- Constructs: JOIN, local date expression, GROUP BY, filtered COUNT.
+-- Populate once in the schema migration. Add a unique nonpartial index on the
+-- three grouping columns for concurrent refresh. The refresh wrapper lives in
+-- sql/functions/refresh_zone_daily_statistics.sql.

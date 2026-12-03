@@ -1,0 +1,7 @@
+-- TODO: protect_parcels on courier.parcels.
+-- BEFORE INSERT OR UPDATE OR DELETE, FOR EACH ROW, function
+-- courier.protect_parcels() RETURNS trigger.
+-- Invariant: a parcel belongs to one fixed order; changes require CREATED and
+-- no assignment history. Lock the parent order first, then inspect history.
+-- Expected: return NEW (INSERT/UPDATE) or OLD (DELETE) when allowed;
+-- raise CH409 on reparenting or changes after first assignment.

@@ -1,0 +1,12 @@
+-- TODO: courier.validate_order_composition(order_id bigint) RETURNS void.
+-- Purpose: check at least one parcel and the maximum accumulated weight.
+-- Reads delivery_orders, service_levels and parcels. No business rows are written here.
+-- Preconditions: order exists and its service terms are stable. Production
+-- writes take the parent order lock before changing parcels or the service level.
+-- Postcondition: the persisted composition satisfies both aggregate constraints.
+-- Locks: reuse caller's order lock for mutated orders; standalone reads use a
+-- consistent statement snapshot. Do not lock a service level from a deferred
+-- callback. Writers that can change catalog terms already serialize on the level.
+-- Errors: CH404 unknown order, CH400 empty or overweight composition.
+-- Invoked inside the caller transaction by the deferred constraint triggers,
+-- or directly for diagnostics. No commits or rollbacks inside the function.

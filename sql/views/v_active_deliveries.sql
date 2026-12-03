@@ -1,0 +1,7 @@
+-- TODO: standard view courier.v_active_deliveries.
+-- Purpose: expose one live row per IN_TRANSIT order with a picked-up open assignment.
+-- Inputs: no formal parameters; consumers may filter by destination_zone_id.
+-- Columns: id, customer_id, pickup_address_id, dropoff_address_id, service_level_id,
+-- destination_zone_id, status, created_at, due_at, assignment_id, courier_id, picked_up_at.
+-- Sources: delivery_orders, courier_assignments and addresses (pickup owner
+-- and destination zone). Inner JOIN and exact active predicates. The consumer supplies as_of for overdue comparisons.

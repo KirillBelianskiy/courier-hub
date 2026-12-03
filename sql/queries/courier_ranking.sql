@@ -1,0 +1,12 @@
+-- TODO: produce a multi-stage courier ranking over actual delivery outcomes.
+-- Inputs: local date_from inclusive, date_to exclusive, min_attempts, direction
+-- for presentation, limit and offset.
+-- Result: rank, courier_id, successful, failed, success_pct, on_time_successful.
+-- Sources: delivery_attempts, courier_assignments, delivery_orders.
+-- Phase 1 CTE: join terminal attempts through assignment_id to the actual courier
+-- and each deadline, retaining outcomes in the report interval.
+-- Phase 2 CTE: GROUP BY courier; HAVING at least min_attempts; derive the
+-- success rate and count on-time successful handovers.
+-- Phase 3: DENSE_RANK over unrounded success rate DESC then on-time successful
+-- count DESC. Equal scores share rank; courier_id stabilizes display. Page the
+-- ranked result, so presentation direction and offsets never change the ranks.

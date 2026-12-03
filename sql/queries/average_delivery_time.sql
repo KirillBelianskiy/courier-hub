@@ -1,0 +1,7 @@
+-- TODO: summarize end-to-end time for successful handovers.
+-- Inputs: local date_from inclusive and date_to exclusive converted to UTC,
+-- report direction, limit and offset.
+-- Result: service_level_id, delivered, average_minutes, ordered by service_level_id.
+-- Sources: delivery_attempts and delivery_orders.
+-- Constructs: JOIN, filter successful outcomes by finished_at, GROUP BY service
+-- level, AVG elapsed timestamp interval converted to decimal minutes.

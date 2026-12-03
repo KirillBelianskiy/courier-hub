@@ -1,0 +1,19 @@
+-- TODO: courier.assign_courier(order_id bigint, courier_id bigint, dispatcher_id bigint)
+--       RETURNS bigint (assignment_id).
+-- Purpose: reserve an eligible courier and move a CREATED order to ASSIGNED.
+-- Reads: delivery_orders, addresses, users, courier_profiles, courier_zones,
+--        courier_assignments. Writes: courier_assignments and delivery_orders.
+-- Preconditions: dispatcher is active and has role DISPATCHER; order exists and
+-- is CREATED; courier account is active, profile is available, has no active
+-- assignment and covers both immutable address zones. One membership suffices
+-- when pickup and drop-off are in the same zone.
+-- Locks: order FOR UPDATE, then target profile FOR UPDATE, then relevant
+-- assignment rows (if any), then the dispatcher user row. Read coverage and account activation after getting
+-- the profile lock. Recheck active assignment in a fresh statement after waiting.
+-- Postconditions: one open assignment owned by the courier, order ASSIGNED,
+-- status history and audit generated in the same transaction.
+-- Errors: CH404 missing order/courier, CH403 invalid dispatcher, CH400
+-- uncovered route, CH409 stale order or ineligible courier, 23505 active index race.
+-- The calling service starts and commits one READ COMMITTED transaction.
+-- Run as SECURITY DEFINER with pinned search_path, schema-qualified references
+-- and execution granted only to the application role.

@@ -1,0 +1,8 @@
+-- TODO: measure the delivered-in-time share per destination zone and service level.
+-- Inputs: local date_from inclusive and date_to exclusive converted to UTC,
+-- report direction, limit and offset.
+-- Result: destination_zone_id, service_level_id, delivered, on_time, on_time_pct.
+-- Sources: delivery_attempts, delivery_orders, addresses, service_levels.
+-- Constructs: JOIN, grouped counts and guarded percentage: 100 * on_time / delivered,
+-- successful handovers only. On time when finished_at <= due_at. Empty groups
+-- are omitted. Order by destination_zone_id, then service_level_id.

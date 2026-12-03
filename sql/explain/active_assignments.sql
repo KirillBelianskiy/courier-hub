@@ -1,0 +1,5 @@
+-- TODO: EXPLAIN (ANALYZE, BUFFERS) for dispatch listing open assignments,
+-- ordered by assigned_at and id with a representative page size.
+-- Also record the existing partial unique index used by an active courier
+-- point lookup (courier_id supplied, ended_at NULL).
+-- Compare the listing plan with and without the optional active scan index.

@@ -1,0 +1,11 @@
+-- TODO: evaluate optional indexes on a stable dataset before adding migration DDL.
+-- Pending orders: partial delivery_orders (due_at, id) where status = CREATED.
+-- Useful for the default deadline sort and top-N queue when the open fraction is small.
+-- Active assignments: existing unique partial indexes on order_id and courier_id
+-- support exact active lookups; consider (assigned_at, id) with the same predicate
+-- for paginated dispatch scans. Keep uniqueness indexes in both experiment variants.
+-- Period analysis: delivery_attempts (finished_at, id), optionally covering
+-- assignment_id and outcome if the measured plan benefits. A sequential scan may
+-- remain preferable for wide intervals; measure extra write and storage cost.
+-- Materialized view: unique (day, destination_zone_id, service_level_id) is part
+-- of the refresh contract, independent of the optional performance experiments.

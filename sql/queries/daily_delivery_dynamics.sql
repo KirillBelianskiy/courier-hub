@@ -1,0 +1,9 @@
+-- TODO: produce a multi-stage, gap-free delivery activity trend.
+-- Inputs: local date_from inclusive, date_to exclusive,
+-- report direction, limit and offset.
+-- Result: day, successful, failed, total, change_from_previous_day.
+-- Sources: mv_zone_daily_statistics (snapshot at the last refresh) and a calendar.
+-- Phase 1 CTE: GROUP BY day in the local window and sum the zone/service counts.
+-- Phase 2 CTE: LEFT JOIN the calendar to daily aggregates and fill zero days.
+-- Phase 3: LAG(total) in calendar order; the first day has a NULL change.
+-- Apply pagination and display direction after calculating the window.

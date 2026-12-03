@@ -1,0 +1,17 @@
+-- TODO: courier.complete_delivery(order_id bigint, courier_id bigint,
+--       outcome courier.delivery_outcome, failure_reason text) RETURNS bigint (attempt_id).
+-- Purpose: persist a single terminal outcome and release the courier.
+-- Reads: delivery_orders, courier_profiles, courier_assignments.
+-- Writes: delivery_attempts, courier_assignments and delivery_orders.
+-- Preconditions: IN_TRANSIT order, open assignment for this courier and pickup
+-- already recorded. FAILED requires a reason and the calling service must
+-- have verified explicit return-to-sender confirmation before invoking it.
+-- Locks: order FOR UPDATE, its current courier profile FOR UPDATE, then
+-- active assignment FOR UPDATE; revalidate against locked state.
+-- Postconditions: insert one result tied to the executing assignment, close the
+-- assignment as FINISHED and set DELIVERED or FAILED. Use the same one-off
+-- completion timestamp on the result and closure. History and audit are atomic.
+-- Errors: CH404 missing order/scoped assignment, CH409 incompatible state or
+-- retry after completion, 23505 duplicate attempt, 23514 invalid reason.
+-- The calling service controls one READ COMMITTED transaction and rolls back on error.
+-- Run as SECURITY DEFINER with pinned search_path and exact runtime EXECUTE grants.
