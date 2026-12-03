@@ -1,0 +1,14 @@
+**
+!app/
+!app/**
+!pyproject.toml
+!requirements.lock
+**/__pycache__/
+!alembic.ini
+!migrations/
+!migrations/**
+!sql/
+!sql/**
+!scripts/
+!scripts/**
+**/__pycache__/
