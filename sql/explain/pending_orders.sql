@@ -1,0 +1,4 @@
+-- TODO: EXPLAIN (ANALYZE, BUFFERS) for sql/queries/pending_orders.sql.
+-- Use default deadline ordering, limit 25 and offset 0 with a selective zone
+-- and with all zones. Compare before/after the optional partial order index.
+-- Record filtering rows, sort behavior, buffer hits/reads, and execution time.

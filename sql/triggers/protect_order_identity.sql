@@ -1,0 +1,9 @@
+-- TODO: protect_order_identity on courier.delivery_orders.
+-- BEFORE INSERT OR UPDATE, FOR EACH ROW, function
+-- courier.protect_order_identity() RETURNS trigger.
+-- Invariants: at INSERT verify that both address owners exist and are the same
+-- customer; an address is locked during creation by the calling service.
+-- At UPDATE preserve the address references and creation time. Changing the
+-- service level or deadline requires CREATED and no assignment history.
+-- Expected: return NEW for valid changes; raise CH400 for mismatched ownership
+-- on insert, and CH409 for changes of immutable order attributes.

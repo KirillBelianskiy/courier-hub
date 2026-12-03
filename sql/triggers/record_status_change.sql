@@ -1,0 +1,8 @@
+-- TODO: record_status_change on courier.delivery_orders.
+-- AFTER INSERT OR UPDATE OF status, FOR EACH ROW, function
+-- courier.record_status_change() RETURNS trigger.
+-- Invariant: record initial CREATED and every actual change in the same
+-- transaction. No history row for an UPDATE where status remains equal.
+-- Expected: append order ID, old/new values, event timestamp and actor ID
+-- from transaction-local courier.actor_id (nullable for controlled system writes).
+-- Use a SECURITY DEFINER trigger function with pinned search_path.

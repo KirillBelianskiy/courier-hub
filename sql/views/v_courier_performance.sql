@@ -1,0 +1,7 @@
+-- TODO: standard view courier.v_courier_performance.
+-- Purpose: show lifetime terminal outcome counts by performing courier.
+-- Inputs: no formal parameters. Period variants use the corresponding report.
+-- Columns: courier_id, successful, failed, total.
+-- Sources: courier_profiles, courier_assignments, delivery_attempts.
+-- Constructs: JOIN via the actual assignment, preaggregate with GROUP BY and
+-- filtered COUNT, LEFT JOIN profiles and fill zero counts.
