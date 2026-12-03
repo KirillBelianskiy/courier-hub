@@ -1,0 +1,8 @@
+-- TODO: list IN_TRANSIT orders with an open and picked-up assignment.
+-- Inputs: destination_zone_id bigint optional; as_of timestamptz used for overdue
+-- comparisons; limit, offset, direction and sort field from OperationsQuery.
+-- Result: id, customer_id, pickup_address_id, dropoff_address_id, service_level_id,
+-- status, created_at, due_at, assignment_id, courier_id, picked_up_at, is_overdue.
+-- Sources: delivery_orders, courier_assignments, addresses or v_active_deliveries.
+-- Constructs: JOIN the single current assignment, filter by immutable destination
+-- zone, project customer_id from the pickup revision, compute deadline flag, order deterministically and page after filtering.

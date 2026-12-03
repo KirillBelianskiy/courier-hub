@@ -1,0 +1,6 @@
+-- TODO: protect_address_revision on courier.addresses.
+-- BEFORE UPDATE, FOR EACH ROW, function courier.protect_address_revision() RETURNS trigger.
+-- Invariant: owner, geographic fields and label of an address revision are
+-- immutable. Archiving permits only the transition from NULL to a timestamp.
+-- Expected: return NEW for an allowed archive or unchanged row, raise CH409
+-- otherwise. Referenced revisions also have ON DELETE RESTRICT.

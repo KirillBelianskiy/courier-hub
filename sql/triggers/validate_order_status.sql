@@ -1,0 +1,10 @@
+-- TODO: validate_order_status on courier.delivery_orders.
+-- BEFORE INSERT OR UPDATE OF status, FOR EACH ROW, function
+-- courier.validate_order_status() RETURNS trigger.
+-- Invariant: initial state CREATED, then only the graph in doc/business_rules.md.
+-- A status value that did not change does not create a new transition. A move
+-- to ASSIGNED requires an open assignment without pickup; IN_TRANSIT requires
+-- an open assignment with pickup. CREATED and CANCELLED have no open assignment.
+-- DELIVERED/FAILED require a matching attempt, a FINISHED assignment with pickup
+-- and no open assignment. State writers stage related changes before status.
+-- Expected: return NEW for valid changes or raise CH409 before writing.

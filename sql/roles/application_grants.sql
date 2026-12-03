@@ -1,0 +1,14 @@
+-- TODO: review and apply table/column permissions during the schema migration.
+-- The runtime role SELECTs only operational objects read by repositories and the
+-- report views, plus order_status_history. Do not expose audit_log or alembic_version.
+-- Permit INSERT on users, courier_profiles, service_zones, courier_zones, addresses,
+-- service_levels, delivery_orders and parcels for the applicable repositories.
+-- Permit UPDATE on allowed columns for account/catalog changes, address archiving,
+-- order status/service/deadline, and assignment pickup/end fields. Preserve
+-- account roles, order ownership and address revisions. Allow DELETE only on
+-- courier_zones and parcels. Grant sequence privileges only where runtime inserts need them.
+-- Deny direct INSERT into courier_assignments and delivery_attempts. Grant EXECUTE
+-- on the business functions and the restricted refresh wrapper by exact signature.
+-- Status history and audit inserts use audited SECURITY DEFINER trigger functions.
+-- Function owners are migration-role objects. Pin search_path and qualify tables.
+-- Runtime has no schema ownership, migration role membership, TRUNCATE or DDL.

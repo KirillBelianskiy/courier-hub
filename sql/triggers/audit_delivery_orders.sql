@@ -1,0 +1,7 @@
+-- TODO: audit_delivery_orders on courier.delivery_orders.
+-- AFTER INSERT OR UPDATE OR DELETE, FOR EACH ROW, function
+-- courier.record_row_audit() RETURNS trigger (shared with assignments).
+-- Audit order ID, operation, clock timestamp, transaction-local actor and
+-- before/after JSONB snapshots. Capture actual row changes in the same transaction.
+-- Expected: append one audit row; roll back the business write if auditing fails.
+-- Use a SECURITY DEFINER trigger function with pinned search_path.
