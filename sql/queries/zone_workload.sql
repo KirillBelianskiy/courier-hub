@@ -1,0 +1,9 @@
+-- TODO: analyze the present queue and overdue subset per destination zone.
+-- Inputs: destination_zone_id bigint optional, as_of timestamptz, sort field,
+-- direction, limit and offset. as_of compares against deadlines in current state.
+-- Result: zone_id, waiting_orders, assigned_orders, in_transit_orders,
+-- open_orders, overdue_orders.
+-- Sources: service_zones, addresses, delivery_orders, courier_assignments.
+-- Constructs: CTE for destination-level open orders, EXISTS for the currently
+-- assigned states, GROUP BY with filtered counts, LEFT JOIN to retain empty zones.
+-- Open states: CREATED, ASSIGNED, IN_TRANSIT. Overdue means due_at < as_of.
