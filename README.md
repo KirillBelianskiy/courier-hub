@@ -25,7 +25,7 @@ uv run uvicorn app.main:app --reload
 
 ```bash
 docker compose config --quiet
-docker compose up --build --wait
+docker compose up --build
 ```
 
 Compose поднимает два сервиса. PostgreSQL хранит данные в томе `postgres_data`. При первом старте он создаёт прикладную и миграционную роли и схему `courier`. Вместе с приложением миграции не запускаются. Для будущего применения миграций с хоста предусмотрена роль `DB_MIGRATION_USER`. Если меняете параметры подключения после создания тома, роли и пароли нужно менять в самой базе.
