@@ -1,7 +1,7 @@
--- TODO: standard view courier.v_courier_performance.
--- Purpose: show lifetime terminal outcome counts by performing courier.
--- Inputs: no formal parameters. Period variants use the corresponding report.
--- Columns: courier_id, successful, failed, total.
--- Sources: courier_profiles, courier_assignments, delivery_attempts.
--- Constructs: JOIN via the actual assignment, preaggregate with GROUP BY and
--- filtered COUNT, LEFT JOIN profiles and fill zero counts.
+CREATE VIEW courier.v_courier_performance AS
+SELECT c.user_id AS courier_id, count(d.id) FILTER (WHERE d.outcome = 'DELIVERED') AS successful,
+       count(d.id) FILTER (WHERE d.outcome = 'FAILED') AS failed, count(d.id) AS total
+FROM courier.courier_profiles c
+LEFT JOIN courier.courier_assignments a ON a.courier_id = c.user_id
+LEFT JOIN courier.delivery_attempts d ON d.assignment_id = a.id
+GROUP BY c.user_id;
