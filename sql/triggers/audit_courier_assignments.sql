@@ -1,7 +1,3 @@
--- TODO: audit_courier_assignments on courier.courier_assignments.
--- AFTER INSERT OR UPDATE OR DELETE, FOR EACH ROW, function
--- courier.record_row_audit() RETURNS trigger (shared with orders).
--- Audit assignment ID, operation, clock timestamp, transaction-local actor
--- and before/after JSONB snapshots. Capture reservation, pickup and release.
--- Expected: append one audit row for each actual change; rollback is atomic.
--- Use a SECURITY DEFINER trigger function with pinned search_path.
+CREATE TRIGGER audit_courier_assignments
+AFTER INSERT OR UPDATE OR DELETE ON courier.courier_assignments
+FOR EACH ROW EXECUTE FUNCTION courier.record_row_audit();
