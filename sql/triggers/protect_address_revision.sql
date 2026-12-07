@@ -1,6 +1,13 @@
--- TODO: protect_address_revision on courier.addresses.
--- BEFORE UPDATE, FOR EACH ROW, function courier.protect_address_revision() RETURNS trigger.
--- Invariant: owner, geographic fields and label of an address revision are
--- immutable. Archiving permits only the transition from NULL to a timestamp.
--- Expected: return NEW for an allowed archive or unchanged row, raise CH409
--- otherwise. Referenced revisions also have ON DELETE RESTRICT.
+CREATE FUNCTION courier.protect_address_revision() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, courier, pg_temp AS $$
+BEGIN
+    IF (to_jsonb(OLD) - 'archived_at') <> (to_jsonb(NEW) - 'archived_at')
+       OR (OLD.archived_at IS NOT NULL AND OLD.archived_at IS DISTINCT FROM NEW.archived_at)
+    THEN
+        RAISE SQLSTATE 'CH409' USING MESSAGE = 'Address revision is immutable';
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER protect_address_revision BEFORE UPDATE ON courier.addresses
+FOR EACH ROW EXECUTE FUNCTION courier.protect_address_revision();

@@ -36,6 +36,8 @@ class DeliveryOrder(Base):
 
     __tablename__ = "delivery_orders"
     __table_args__ = (
+        CheckConstraint("btrim(recipient_name) <> ''", name="recipient_name"),
+        CheckConstraint("recipient_phone ~ '^[+]?[0-9]{7,15}$'", name="recipient_phone"),
         CheckConstraint("due_at > created_at", name="due_after_creation"),
         Index("ix_orders_pickup_address", "pickup_address_id"),
         Index("ix_orders_dropoff_address", "dropoff_address_id"),
@@ -55,6 +57,8 @@ class DeliveryOrder(Base):
         ForeignKey("courier.service_levels.id", ondelete="RESTRICT", onupdate="RESTRICT"),
         nullable=False,
     )
+    recipient_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    recipient_phone: Mapped[str] = mapped_column(String(16), nullable=False)
     status: Mapped[OrderStatus] = mapped_column(nullable=False, server_default=text("'CREATED'"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -73,7 +77,7 @@ class DeliveryOrder(Base):
     )
     service_level: Mapped["ServiceLevel"] = relationship(back_populates="orders", lazy="raise")
     parcels: Mapped[list["Parcel"]] = relationship(
-        back_populates="order", lazy="raise", passive_deletes="all"
+        back_populates="order", order_by="Parcel.position", lazy="raise", passive_deletes="all"
     )
     assignments: Mapped[list["CourierAssignment"]] = relationship(
         back_populates="order", lazy="raise", passive_deletes="all"

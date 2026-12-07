@@ -1,7 +1,10 @@
--- TODO: standard view courier.v_active_deliveries.
--- Purpose: expose one live row per IN_TRANSIT order with a picked-up open assignment.
--- Inputs: no formal parameters; consumers may filter by destination_zone_id.
--- Columns: id, customer_id, pickup_address_id, dropoff_address_id, service_level_id,
--- destination_zone_id, status, created_at, due_at, assignment_id, courier_id, picked_up_at.
--- Sources: delivery_orders, courier_assignments and addresses (pickup owner
--- and destination zone). Inner JOIN and exact active predicates. The consumer supplies as_of for overdue comparisons.
+CREATE VIEW courier.v_active_deliveries AS
+SELECT o.*, p.customer_id, d.zone_id AS destination_zone_id, a.id AS assignment_id,
+       a.courier_id, a.picked_up_at,
+       concat_ws(', ', p.street, p.building, p.unit) AS pickup_location,
+       concat_ws(', ', d.street, d.building, d.unit) AS dropoff_location
+FROM courier.delivery_orders o
+JOIN courier.courier_assignments a ON a.order_id = o.id AND a.ended_at IS NULL
+JOIN courier.addresses p ON p.id = o.pickup_address_id
+JOIN courier.addresses d ON d.id = o.dropoff_address_id
+WHERE o.status IN ('ASSIGNED', 'IN_TRANSIT');

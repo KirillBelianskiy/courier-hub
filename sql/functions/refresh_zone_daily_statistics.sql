@@ -1,12 +1,9 @@
--- TODO: courier.refresh_zone_daily_statistics() RETURNS timestamptz (refreshed_at).
--- Purpose: populate or refresh courier.mv_zone_daily_statistics for a dispatcher.
--- Reads source relations through the materialized view definition. Writes only
--- the materialized view, and obtains a transaction-level advisory lock dedicated to it.
--- Preconditions: migrations created and initially populated the view, and a
--- nonpartial unique key covers (day, destination_zone_id, service_level_id).
--- Postcondition: a new committed snapshot becomes visible to readers. Return the
--- completion time of this refresh; the API returns it only after commit.
--- Use concurrent refresh after initial population. Fail fast with CH409 if
--- another refresh holds the advisory lock; surface infrastructure failure as 503.
--- A standalone service transaction owns the boundary. Use a SECURITY DEFINER
--- wrapper with fixed identifiers, pinned search_path and exact EXECUTE grants.
+CREATE FUNCTION courier.refresh_zone_daily_statistics() RETURNS timestamptz
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, courier, pg_temp AS $$
+BEGIN
+    IF NOT pg_try_advisory_xact_lock(146052127, 1) THEN
+        RAISE SQLSTATE 'CH409' USING MESSAGE = 'Statistics refresh already in progress';
+    END IF;
+    REFRESH MATERIALIZED VIEW CONCURRENTLY courier.mv_zone_daily_statistics;
+    RETURN clock_timestamp();
+END $$;
