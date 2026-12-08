@@ -2,9 +2,11 @@
 
 from dataclasses import dataclass
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.pagination import RepositoryPage
+from app.db.queries import paginate
 from app.modules.service_levels.models import ServiceLevel
 from app.modules.service_levels.schemas import (
     ServiceLevelCreate,
@@ -21,20 +23,32 @@ class ServiceLevelRepository:
 
     async def create(self, payload: ServiceLevelCreate) -> ServiceLevel:
         """Stage a new service level with a unique code."""
-        raise NotImplementedError
+        entry = ServiceLevel(**payload.model_dump())
+        self.session.add(entry)
+        await self.session.flush()
+        return entry
 
     async def get(self, service_level_id: int, *, for_update: bool = False) -> ServiceLevel | None:
         """Read a service level and optionally lock its terms for validation or update."""
-        raise NotImplementedError
+        return await self.session.get(ServiceLevel, service_level_id, with_for_update=for_update)
 
     async def list_page(self, query: ServiceLevelQuery) -> RepositoryPage[ServiceLevel]:
         """Page through the catalog using active-state filtering and stable ordering."""
-        raise NotImplementedError
+        stmt = select(ServiceLevel)
+        if query.is_active is not None:
+            stmt = stmt.where(ServiceLevel.is_active == query.is_active)
+        sort = {
+            "id": ServiceLevel.id,
+            "code": ServiceLevel.code,
+            "name": ServiceLevel.name,
+            "sla_minutes": ServiceLevel.sla_minutes,
+        }
+        return await paginate(self.session, stmt, query, sort[query.sort], ServiceLevel.id)
 
     async def update(self, level: ServiceLevel, payload: ServiceLevelUpdate) -> ServiceLevel:
         """Stage permitted changes to the offer."""
-        raise NotImplementedError
-
-    async def has_orders(self, service_level_id: int) -> bool:
-        """Find orders referencing the level while its catalog row remains locked."""
-        raise NotImplementedError
+        level.name = payload.name
+        level.is_active = payload.is_active
+        level.sla_minutes = payload.sla_minutes
+        level.max_weight_kg = payload.max_weight_kg
+        return level

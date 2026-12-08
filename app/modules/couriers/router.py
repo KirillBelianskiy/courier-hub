@@ -31,7 +31,7 @@ async def create_courier(
     actor: DispatcherActor, payload: CourierCreate, service: CourierServiceDep
 ) -> CourierRead:
     """Create a courier account, profile and initial zone memberships."""
-    raise NotImplementedError
+    return await service.create_courier(actor, payload)
 
 
 @router.get(
@@ -44,7 +44,7 @@ async def list_couriers(
     actor: DispatcherActor, query: Annotated[CourierQuery, Query()], service: CourierServiceDep
 ) -> Page[CourierRead]:
     """List courier profiles by availability and zone membership."""
-    raise NotImplementedError
+    return await service.get_couriers(actor, query)
 
 
 @router.get(
@@ -59,7 +59,7 @@ async def list_available_couriers(
     service: CourierServiceDep,
 ) -> Page[CourierRead]:
     """List eligible couriers for an optional order."""
-    raise NotImplementedError
+    return await service.get_available_couriers(actor, query)
 
 
 @router.get(
@@ -72,7 +72,7 @@ async def get_courier(
     actor: DispatcherActor, id: EntityId, service: CourierServiceDep
 ) -> CourierRead:
     """Read a courier profile and its zones."""
-    raise NotImplementedError
+    return await service.get_courier(actor, id)
 
 
 @router.put(
@@ -85,7 +85,7 @@ async def update_courier(
     actor: DispatcherActor, id: EntityId, payload: CourierUpdate, service: CourierServiceDep
 ) -> CourierRead:
     """Update the courier profile's display name."""
-    raise NotImplementedError
+    return await service.update_courier(actor, id, payload)
 
 
 @router.put(
@@ -98,7 +98,7 @@ async def set_availability(
     actor: DispatcherActor, id: EntityId, payload: AvailabilityUpdate, service: CourierServiceDep
 ) -> CourierRead:
     """Set acceptance of new assignments."""
-    raise NotImplementedError
+    return await service.set_availability(actor, id, is_available=payload.is_available)
 
 
 @router.put(
@@ -111,7 +111,7 @@ async def assign_zone(
     actor: DispatcherActor, id: EntityId, zone_id: EntityId, service: CourierServiceDep
 ) -> CourierRead:
     """Ensure the courier belongs to the selected active zone."""
-    raise NotImplementedError
+    return await service.assign_zone(actor, id, zone_id)
 
 
 @router.delete(
@@ -125,4 +125,4 @@ async def remove_zone(
     actor: DispatcherActor, id: EntityId, zone_id: EntityId, service: CourierServiceDep
 ) -> None:
     """Remove a zone membership subject to active work."""
-    raise NotImplementedError
+    return await service.remove_zone(actor, id, zone_id)
