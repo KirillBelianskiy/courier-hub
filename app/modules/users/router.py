@@ -22,7 +22,7 @@ router = APIRouter(prefix="/users", tags=["Users"])
 )
 async def get_own_user(actor: CurrentActor, service: UserServiceDep) -> UserRead:
     """Read the authenticated account profile."""
-    raise NotImplementedError
+    return await service.get_user(actor, actor.user_id)
 
 
 @router.put(
@@ -35,7 +35,7 @@ async def update_own_user(
     actor: CurrentActor, payload: UserUpdate, service: UserServiceDep
 ) -> UserRead:
     """Update the authenticated account's display name."""
-    raise NotImplementedError
+    return await service.update_user(actor, payload)
 
 
 @router.get(
@@ -48,7 +48,7 @@ async def list_users(
     actor: DispatcherActor, query: Annotated[UserQuery, Query()], service: UserServiceDep
 ) -> Page[UserRead]:
     """List accounts by role and activation status."""
-    raise NotImplementedError
+    return await service.get_users(actor, query)
 
 
 @router.get(
@@ -59,7 +59,7 @@ async def list_users(
 )
 async def get_user(actor: DispatcherActor, id: EntityId, service: UserServiceDep) -> UserRead:
     """Read an account by identifier."""
-    raise NotImplementedError
+    return await service.get_user(actor, id)
 
 
 @router.post(
@@ -72,4 +72,4 @@ async def deactivate_user(
     actor: DispatcherActor, id: EntityId, service: UserServiceDep
 ) -> UserRead:
     """Deactivate the account when it has no active courier work."""
-    raise NotImplementedError
+    return await service.deactivate_user(actor, id)

@@ -29,7 +29,7 @@ async def create_service_level(
     actor: DispatcherActor, payload: ServiceLevelCreate, service: ServiceLevelServiceDep
 ) -> ServiceLevelRead:
     """Create a delivery offer with weight and time terms."""
-    raise NotImplementedError
+    return await service.create_service_level(actor, payload)
 
 
 @router.get(
@@ -44,7 +44,7 @@ async def list_service_levels(
     service: ServiceLevelServiceDep,
 ) -> Page[ServiceLevelRead]:
     """List visible service levels by activation state."""
-    raise NotImplementedError
+    return await service.get_service_levels(actor, query)
 
 
 @router.get(
@@ -57,7 +57,7 @@ async def get_service_level(
     actor: CustomerOrDispatcherActor, id: EntityId, service: ServiceLevelServiceDep
 ) -> ServiceLevelRead:
     """Read a visible delivery offer and its terms."""
-    raise NotImplementedError
+    return await service.get_service_level(actor, id)
 
 
 @router.put(
@@ -73,4 +73,4 @@ async def update_service_level(
     service: ServiceLevelServiceDep,
 ) -> ServiceLevelRead:
     """Update catalog attributes while protecting terms used by existing orders."""
-    raise NotImplementedError
+    return await service.update_service_level(actor, id, payload)
