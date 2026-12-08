@@ -24,7 +24,7 @@ async def create_address(
     actor: CustomerActor, payload: AddressCreate, service: AddressServiceDep
 ) -> AddressRead:
     """Create a customer address revision in an active zone."""
-    raise NotImplementedError
+    return await service.create_address(actor, payload)
 
 
 @router.get(
@@ -37,7 +37,7 @@ async def list_addresses(
     actor: CustomerActor, query: Annotated[AddressQuery, Query()], service: AddressServiceDep
 ) -> Page[AddressRead]:
     """List the customer's address book."""
-    raise NotImplementedError
+    return await service.get_addresses(actor, query)
 
 
 @router.get(
@@ -50,7 +50,7 @@ async def get_address(
     actor: CustomerActor, id: EntityId, service: AddressServiceDep
 ) -> AddressRead:
     """Read an owned address revision."""
-    raise NotImplementedError
+    return await service.get_address(actor, id)
 
 
 @router.post(
@@ -63,7 +63,7 @@ async def update_address(
     actor: CustomerActor, id: EntityId, payload: AddressUpdate, service: AddressServiceDep
 ) -> AddressRead:
     """Archive the current address and return the replacement revision."""
-    raise NotImplementedError
+    return await service.update_address(actor, id, payload)
 
 
 @router.delete(
@@ -75,4 +75,4 @@ async def update_address(
 )
 async def delete_address(actor: CustomerActor, id: EntityId, service: AddressServiceDep) -> None:
     """Archive the owned address while retaining order history."""
-    raise NotImplementedError
+    return await service.delete_address(actor, id)
