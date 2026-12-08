@@ -42,3 +42,10 @@ class ErrorResponse(BaseModel):
     """Expose a structured error through the FastAPI detail field."""
 
     detail: ErrorDetail
+
+
+def require_found[T](value: T | None, message: str = "Resource not found") -> T:
+    """Unwrap an optional entity or raise its public not-found error."""
+    if value is None:
+        raise ResourceNotFound(message)
+    return value
