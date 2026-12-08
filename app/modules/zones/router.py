@@ -24,7 +24,7 @@ async def create_zone(
     actor: DispatcherActor, payload: ZoneCreate, service: ZoneServiceDep
 ) -> ZoneRead:
     """Create a service zone with a unique code."""
-    raise NotImplementedError
+    return await service.create_zone(actor, payload)
 
 
 @router.get(
@@ -37,7 +37,7 @@ async def list_zones(
     actor: CustomerOrDispatcherActor, query: Annotated[ZoneQuery, Query()], service: ZoneServiceDep
 ) -> Page[ZoneRead]:
     """List active customer zones or the dispatcher catalog."""
-    raise NotImplementedError
+    return await service.get_zones(actor, query)
 
 
 @router.get(
@@ -50,7 +50,7 @@ async def get_zone(
     actor: CustomerOrDispatcherActor, id: EntityId, service: ZoneServiceDep
 ) -> ZoneRead:
     """Read a visible service zone."""
-    raise NotImplementedError
+    return await service.get_zone(actor, id)
 
 
 @router.put(
@@ -63,4 +63,4 @@ async def update_zone(
     actor: DispatcherActor, id: EntityId, payload: ZoneUpdate, service: ZoneServiceDep
 ) -> ZoneRead:
     """Update the display name and activation state."""
-    raise NotImplementedError
+    return await service.update_zone(actor, id, payload)
