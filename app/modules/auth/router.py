@@ -18,7 +18,7 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 )
 async def register(payload: CustomerRegistration, service: AuthServiceDep) -> UserRead:
     """Register a new customer account."""
-    raise NotImplementedError
+    return await service.register(payload)
 
 
 @router.post(
@@ -29,4 +29,4 @@ async def register(payload: CustomerRegistration, service: AuthServiceDep) -> Us
 )
 async def login(payload: LoginRequest, service: AuthServiceDep) -> AccessToken:
     """Authenticate an active account and issue a bearer token."""
-    raise NotImplementedError
+    return await service.authenticate(payload)
