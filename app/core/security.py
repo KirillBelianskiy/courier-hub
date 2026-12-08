@@ -6,6 +6,7 @@ from datetime import datetime
 from fastapi.security import HTTPBearer
 
 from app.common.enums import UserRole
+from app.core.exceptions import AccessDenied
 
 bearer_scheme = HTTPBearer(
     scheme_name="BearerAuth",
@@ -32,3 +33,10 @@ class AccessClaims:
     role: UserRole
     issued_at: datetime
     expires_at: datetime
+
+
+def ensure_role(actor: Actor, *roles: UserRole) -> Actor:
+    """Require one of the operation's allowed roles."""
+    if actor.role not in roles:
+        raise AccessDenied("This role cannot perform the operation")
+    return actor

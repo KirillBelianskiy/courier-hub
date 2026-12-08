@@ -32,3 +32,15 @@ class RepositoryPage[T]:
 
     items: list[T]
     total: int
+
+
+def project_page[T: BaseModel, M](
+    page: RepositoryPage[M], model: type[T], query: PageQuery
+) -> Page[T]:
+    """Project one page of loaded ORM rows into public response models."""
+    return Page(
+        items=[model.model_validate(item) for item in page.items],
+        total=page.total,
+        limit=query.limit,
+        offset=query.offset,
+    )

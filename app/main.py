@@ -1,13 +1,26 @@
-"""FastAPI entry point for the Courier Hub architecture scaffold."""
+"""FastAPI entry point for the Courier Hub delivery service."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as DatabaseTimeout
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.config import get_settings
-from app.core.http import error_responses, handle_unimplemented
+from app.core.exceptions import DomainError
+from app.core.http import (
+    error_responses,
+    handle_database_error,
+    handle_domain_error,
+    handle_invalid_request,
+    handle_unexpected_error,
+)
+from app.db.models import Base
+from app.db.session import SessionDep
 from app.modules.addresses.router import router as addresses_router
 from app.modules.analytics.router import router as analytics_router
 from app.modules.assignments.router import courier_router, dispatch_router
@@ -42,11 +55,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="Courier Hub API",
     version="0.1.0",
-    description="API contracts for a city courier service. Business operations return 501.",
-    responses=error_responses(500, 501),
+    description="Manage city courier orders, assignments, deliveries and reports.",
+    responses=error_responses(500, 503),
     lifespan=lifespan,
 )
-app.add_exception_handler(NotImplementedError, handle_unimplemented)
+Base.registry.configure()
+app.add_exception_handler(DomainError, handle_domain_error)
+app.add_exception_handler(RequestValidationError, handle_invalid_request)
+app.add_exception_handler(Exception, handle_unexpected_error)
+for error in (DBAPIError, DatabaseTimeout, OSError):
+    app.add_exception_handler(error, handle_database_error)
 
 for router in (
     auth_router,
@@ -62,3 +80,10 @@ for router in (
     analytics_router,
 ):
     app.include_router(router)
+
+
+@app.get("/health", include_in_schema=False)
+async def health(session: SessionDep) -> dict[str, str]:
+    """Verify that the runtime role can connect to its database."""
+    await session.execute(text("SELECT 1"))
+    return {"status": "ok"}
