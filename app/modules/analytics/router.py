@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.common.pagination import Page
+from app.common.pagination import Page, PageQuery
 from app.core.dependencies import DispatcherActor
 from app.core.http import error_responses
 from app.modules.analytics.schemas import (
@@ -39,7 +39,7 @@ async def active_deliveries(
     service: AnalyticsServiceDep,
 ) -> Page[ActiveDeliveryRow]:
     """List picked-up deliveries and overdue flags."""
-    raise NotImplementedError
+    return await service.get_active_deliveries(actor, query)
 
 
 @router.get(
@@ -54,7 +54,7 @@ async def pending_orders(
     service: AnalyticsServiceDep,
 ) -> Page[PendingOrderRow]:
     """List orders awaiting an assignment with parcel totals."""
-    raise NotImplementedError
+    return await service.get_pending_orders(actor, query)
 
 
 @router.get(
@@ -67,7 +67,7 @@ async def courier_performance(
     actor: DispatcherActor, query: Annotated[ReportPeriod, Query()], service: AnalyticsServiceDep
 ) -> Page[CourierPerformanceRow]:
     """Summarize outcomes credited to each actual courier."""
-    raise NotImplementedError
+    return await service.get_courier_performance(actor, query)
 
 
 @router.get(
@@ -80,7 +80,7 @@ async def on_time_delivery_statistics(
     actor: DispatcherActor, query: Annotated[ReportPeriod, Query()], service: AnalyticsServiceDep
 ) -> Page[OnTimeDeliveryRow]:
     """Measure on-time deliveries by destination zone and service level."""
-    raise NotImplementedError
+    return await service.get_on_time_delivery_statistics(actor, query)
 
 
 @router.get(
@@ -93,7 +93,7 @@ async def average_delivery_time(
     actor: DispatcherActor, query: Annotated[ReportPeriod, Query()], service: AnalyticsServiceDep
 ) -> Page[AverageDeliveryTimeRow]:
     """Measure elapsed time from order creation to delivery."""
-    raise NotImplementedError
+    return await service.get_average_delivery_time(actor, query)
 
 
 @router.get(
@@ -108,7 +108,7 @@ async def courier_ranking(
     service: AnalyticsServiceDep,
 ) -> Page[CourierRankingRow]:
     """Rank couriers with sufficient completed work."""
-    raise NotImplementedError
+    return await service.get_courier_ranking(actor, query)
 
 
 @router.get(
@@ -121,7 +121,7 @@ async def daily_dynamics(
     actor: DispatcherActor, query: Annotated[ReportPeriod, Query()], service: AnalyticsServiceDep
 ) -> Page[DailyDeliveryRow]:
     """Show day-by-day delivery totals and their changes."""
-    raise NotImplementedError
+    return await service.get_daily_delivery_dynamics(actor, query)
 
 
 @router.get(
@@ -136,7 +136,7 @@ async def zone_workload(
     service: AnalyticsServiceDep,
 ) -> Page[ZoneWorkloadRow]:
     """Show current workload and overdue orders by destination zone."""
-    raise NotImplementedError
+    return await service.get_zone_workload(actor, query)
 
 
 @router.post(
@@ -149,4 +149,18 @@ async def refresh_materialized_views(
     actor: DispatcherActor, service: AnalyticsServiceDep
 ) -> RefreshResult:
     """Refresh the daily zone materialized view in a standalone transaction."""
-    raise NotImplementedError
+    return await service.refresh_materialized_views(actor)
+
+
+@router.get(
+    "/courier-performance/lifetime",
+    responses=error_responses(401, 403, 503),
+    openapi_extra={"x-roles": ["DISPATCHER"]},
+)
+async def lifetime_performance(
+    actor: DispatcherActor,
+    query: Annotated[PageQuery, Query()],
+    service: AnalyticsServiceDep,
+) -> Page[CourierPerformanceRow]:
+    """Read lifetime courier metrics from the standard PostgreSQL view."""
+    return await service.get_lifetime_performance(actor, query)
