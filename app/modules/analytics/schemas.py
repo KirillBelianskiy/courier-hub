@@ -42,17 +42,20 @@ class ZoneWorkloadQuery(PageQuery):
 
 
 class ActiveDeliveryRow(OrderSummary):
-    """Identify a picked-up delivery and its active assignment."""
+    """Identify an active reservation or picked-up delivery and its route."""
 
     assignment_id: EntityId
     courier_id: EntityId
-    picked_up_at: AwareDatetime
+    picked_up_at: AwareDatetime | None
+    pickup_location: str
+    dropoff_location: str
     is_overdue: bool
 
 
 class PendingOrderRow(OrderSummary):
     """Describe an order waiting for a dispatcher assignment."""
 
+    waiting_minutes: Decimal
     parcel_count: int
     total_weight_kg: Decimal
     is_overdue: bool
@@ -64,6 +67,7 @@ class CourierPerformanceRow(ReadModel):
     courier_id: EntityId
     successful: int
     failed: int
+    success_pct: Decimal
 
 
 class OnTimeDeliveryRow(ReadModel):
@@ -88,7 +92,6 @@ class CourierRankingRow(CourierPerformanceRow):
     """Rank qualifying couriers using historical terminal outcomes."""
 
     rank: int
-    success_pct: Decimal
     on_time_successful: int
 
 
@@ -100,6 +103,7 @@ class DailyDeliveryRow(ReadModel):
     failed: int
     total: int
     change_from_previous_day: int | None
+    running_total: int
 
 
 class ZoneWorkloadRow(ReadModel):
@@ -111,6 +115,7 @@ class ZoneWorkloadRow(ReadModel):
     in_transit_orders: int
     open_orders: int
     overdue_orders: int
+    available_couriers: int
 
 
 class RefreshResult(ReadModel):

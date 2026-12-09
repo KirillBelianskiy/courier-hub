@@ -1,8 +1,13 @@
--- TODO: count terminal successes and failures per actual courier.
--- Inputs: local date_from inclusive and date_to exclusive converted to UTC
--- timestamps; report direction, limit and offset.
--- Result: courier_id, successful, failed. Sort by courier_id by default.
--- Sources: courier_profiles, courier_assignments, delivery_attempts.
--- Constructs: prefilter outcomes by finished_at, JOIN through assignment_id,
--- LEFT JOIN the aggregates to profiles to show zero outcomes, GROUP BY and
--- filtered COUNT. Keep historical profiles even when their accounts are inactive.
+-- Terminal outcomes in [start, end), attributed to the performing courier.
+WITH totals AS (
+    SELECT a.courier_id, count(*) FILTER (WHERE t.outcome = 'DELIVERED') AS successful,
+           count(*) FILTER (WHERE t.outcome = 'FAILED') AS failed
+    FROM courier.delivery_attempts t
+    JOIN courier.courier_assignments a ON a.id = t.assignment_id
+    WHERE t.finished_at >= :start AND t.finished_at < :end
+    GROUP BY a.courier_id
+)
+SELECT c.user_id AS courier_id, coalesce(t.successful, 0) AS successful, coalesce(t.failed, 0) AS failed,
+       coalesce(round(100.0 * t.successful / nullif(t.successful + t.failed, 0), 2), 0) AS success_pct
+FROM courier.courier_profiles c
+LEFT JOIN totals t ON t.courier_id = c.user_id
