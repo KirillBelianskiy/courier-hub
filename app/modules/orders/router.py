@@ -8,6 +8,7 @@ from app.common.pagination import Page, PageQuery
 from app.common.schemas import EntityId
 from app.core.dependencies import CurrentActor, CustomerActor
 from app.core.http import error_responses
+from app.modules.deliveries.schemas import DeliveryAttemptRead
 from app.modules.dependencies import OrderServiceDep
 from app.modules.orders.schemas import (
     OrderCreate,
@@ -31,7 +32,7 @@ async def create_order(
     actor: CustomerActor, payload: OrderCreate, service: OrderServiceDep
 ) -> OrderRead:
     """Create an order and all of its parcels atomically."""
-    raise NotImplementedError
+    return await service.create_order(actor, payload)
 
 
 @router.get(
@@ -44,7 +45,7 @@ async def list_orders(
     actor: CurrentActor, query: Annotated[OrderQuery, Query()], service: OrderServiceDep
 ) -> Page[OrderSummary]:
     """List orders visible to the acting account."""
-    raise NotImplementedError
+    return await service.get_orders(actor, query)
 
 
 @router.get(
@@ -55,7 +56,7 @@ async def list_orders(
 )
 async def get_order(actor: CurrentActor, id: EntityId, service: OrderServiceDep) -> OrderRead:
     """Read order details and historical address revisions."""
-    raise NotImplementedError
+    return await service.get_order(actor, id)
 
 
 @router.put(
@@ -68,7 +69,7 @@ async def update_order(
     actor: CustomerActor, id: EntityId, payload: OrderUpdate, service: OrderServiceDep
 ) -> OrderRead:
     """Replace service terms and parcels before the first assignment."""
-    raise NotImplementedError
+    return await service.update_order(actor, id, payload)
 
 
 @router.post(
@@ -81,7 +82,7 @@ async def cancel_order(
     actor: CustomerActor, id: EntityId, service: OrderServiceDep
 ) -> OrderSummary:
     """Cancel the owned order before courier pickup."""
-    raise NotImplementedError
+    return await service.cancel_order(actor, id)
 
 
 @router.get(
@@ -97,4 +98,16 @@ async def get_order_history(
     service: OrderServiceDep,
 ) -> Page[OrderStatusRead]:
     """Read the order's status history after a visibility check."""
-    raise NotImplementedError
+    return await service.get_order_history(actor, id, query)
+
+
+@router.get(
+    "/{id}/result",
+    responses=error_responses(401, 404, 503),
+    openapi_extra={"x-roles": ["CUSTOMER", "COURIER", "DISPATCHER"]},
+)
+async def get_order_result(
+    actor: CurrentActor, id: EntityId, service: OrderServiceDep
+) -> DeliveryAttemptRead:
+    """Read the terminal result for an order visible to this account."""
+    return await service.get_order_result(actor, id)

@@ -6,7 +6,7 @@ from pydantic import AliasChoices, AliasPath, AwareDatetime, Field, StringConstr
 
 from app.common.enums import OrderStatus
 from app.common.pagination import PageQuery
-from app.common.schemas import EntityId, ReadModel, RequestModel, WeightKg
+from app.common.schemas import EntityId, Name, ReadModel, RequestModel, WeightKg
 from app.modules.addresses.schemas import AddressRead
 
 
@@ -40,6 +40,8 @@ class OrderCreate(OrderUpdate):
 
     pickup_address_id: EntityId
     dropoff_address_id: EntityId
+    recipient_name: Name
+    recipient_phone: Annotated[str, StringConstraints(pattern=r"^[+]?[0-9]{7,15}$")]
 
 
 class OrderSummary(ReadModel):
@@ -60,6 +62,8 @@ class OrderSummary(ReadModel):
 class OrderRead(OrderSummary):
     """Expose order details including historical address revisions and parcel composition."""
 
+    recipient_name: Name
+    recipient_phone: str
     pickup_address: AddressRead
     dropoff_address: AddressRead
     parcels: list[ParcelRead]

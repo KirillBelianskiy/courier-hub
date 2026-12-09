@@ -31,7 +31,7 @@ async def assign_courier(
     actor: DispatcherActor, id: EntityId, payload: AssignCourier, service: AssignmentServiceDep
 ) -> AssignmentRead:
     """Reserve the selected courier for the order."""
-    raise NotImplementedError
+    return await service.assign_courier(actor, id, payload.courier_id)
 
 
 @dispatch_router.post(
@@ -44,7 +44,7 @@ async def unassign_courier(
     actor: DispatcherActor, id: EntityId, payload: UnassignCourier, service: AssignmentServiceDep
 ) -> AssignmentRead:
     """Close the selected assignment before pickup."""
-    raise NotImplementedError
+    return await service.unassign_courier(actor, id, payload.expected_assignment_id)
 
 
 @dispatch_router.post(
@@ -57,7 +57,9 @@ async def reassign_courier(
     actor: DispatcherActor, id: EntityId, payload: ReassignCourier, service: AssignmentServiceDep
 ) -> AssignmentRead:
     """Replace the selected active assignment before pickup."""
-    raise NotImplementedError
+    return await service.reassign_courier(
+        actor, id, payload.expected_assignment_id, payload.courier_id
+    )
 
 
 @dispatch_router.get(
@@ -70,7 +72,7 @@ async def active_assignment(
     actor: DispatcherActor, id: EntityId, service: AssignmentServiceDep
 ) -> AssignmentRead:
     """Read the order's active assignment."""
-    raise NotImplementedError
+    return await service.get_active_assignment(actor, id)
 
 
 @dispatch_router.get(
@@ -86,7 +88,7 @@ async def assignment_history(
     service: AssignmentServiceDep,
 ) -> Page[AssignmentRead]:
     """Read the order's assignment history."""
-    raise NotImplementedError
+    return await service.get_assignment_history(actor, id, query)
 
 
 @courier_router.get(
@@ -99,4 +101,4 @@ async def courier_assignments(
     actor: CourierActor, query: Annotated[AssignmentQuery, Query()], service: AssignmentServiceDep
 ) -> Page[AssignmentRead]:
     """Read assignments belonging to the acting courier."""
-    raise NotImplementedError
+    return await service.get_courier_assignments(actor, query)
