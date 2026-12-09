@@ -76,6 +76,7 @@ def get_order_service(session: SessionDep) -> OrderService:
         service_levels=ServiceLevelRepository(session),
         assignments=AssignmentRepository(session),
         zones=ZoneRepository(session),
+        deliveries=DeliveryRepository(session),
     )
 
 
