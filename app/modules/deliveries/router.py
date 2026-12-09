@@ -31,7 +31,7 @@ async def delivery_history(
     service: DeliveryServiceDep,
 ) -> Page[DeliveryAttemptRead]:
     """List outcomes recorded by the acting courier."""
-    raise NotImplementedError
+    return await service.get_delivery_history(actor, query)
 
 
 @router.post(
@@ -44,7 +44,7 @@ async def confirm_pickup(
     actor: CourierActor, order_id: EntityId, service: DeliveryServiceDep
 ) -> AssignmentRead:
     """Confirm pickup of all parcels on the courier's assignment."""
-    raise NotImplementedError
+    return await service.confirm_pickup(actor, order_id)
 
 
 @router.post(
@@ -57,7 +57,7 @@ async def complete_delivery(
     actor: CourierActor, order_id: EntityId, service: DeliveryServiceDep
 ) -> DeliveryAttemptRead:
     """Record successful handover and release the courier."""
-    raise NotImplementedError
+    return await service.complete_delivery(actor, order_id)
 
 
 @router.post(
@@ -70,4 +70,4 @@ async def fail_delivery(
     actor: CourierActor, order_id: EntityId, payload: DeliveryFailure, service: DeliveryServiceDep
 ) -> DeliveryAttemptRead:
     """Record failure after the parcels have been returned to their sender."""
-    raise NotImplementedError
+    return await service.fail_delivery(actor, order_id, payload)
