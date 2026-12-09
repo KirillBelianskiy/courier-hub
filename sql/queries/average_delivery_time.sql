@@ -1,7 +1,6 @@
--- TODO: summarize end-to-end time for successful handovers.
--- Inputs: local date_from inclusive and date_to exclusive converted to UTC,
--- report direction, limit and offset.
--- Result: service_level_id, delivered, average_minutes, ordered by service_level_id.
--- Sources: delivery_attempts and delivery_orders.
--- Constructs: JOIN, filter successful outcomes by finished_at, GROUP BY service
--- level, AVG elapsed timestamp interval converted to decimal minutes.
+-- Mean order-to-handover minutes, by service level, for [start, end).
+SELECT o.service_level_id, count(*) AS delivered,
+       round(avg(extract(epoch FROM (t.finished_at - o.created_at)) / 60), 2) AS average_minutes
+FROM courier.delivery_attempts t JOIN courier.delivery_orders o ON o.id = t.order_id
+WHERE t.outcome = 'DELIVERED' AND t.finished_at >= :start AND t.finished_at < :end
+GROUP BY o.service_level_id
