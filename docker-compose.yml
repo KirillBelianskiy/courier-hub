@@ -15,17 +15,33 @@ services:
     ports:
       - "127.0.0.1:${HTTP_PORT:-8000}:8000"
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/openapi.json', timeout=3)"
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"
       interval: 15s
       timeout: 5s
       retries: 5
+
+  migrate:
+    build: .
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-courier_hub}
+      DB_APP_USER: ${DB_APP_USER:-courier_app}
+      DB_MIGRATION_USER: ${DB_MIGRATION_USER:-courier_migrator}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD in .env}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      CITY_TIMEZONE: ${CITY_TIMEZONE:-Europe/Moscow}
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   postgres:
     image: postgres:17-bookworm
