@@ -1,4 +1,9 @@
--- TODO: EXPLAIN (ANALYZE, BUFFERS) for sql/queries/pending_orders.sql.
--- Use default deadline ordering, limit 25 and offset 0 with a selective zone
--- and with all zones. Compare before/after the optional partial order index.
--- Record filtering rows, sort behavior, buffer hits/reads, and execution time.
+-- Representative dispatch queue under deadline ordering.
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+SELECT o.id, o.due_at
+FROM courier.delivery_orders o
+WHERE o.status = 'CREATED' AND NOT EXISTS (
+    SELECT FROM courier.courier_assignments a WHERE a.order_id = o.id AND a.ended_at IS NULL
+)
+ORDER BY o.due_at, o.id
+LIMIT 25

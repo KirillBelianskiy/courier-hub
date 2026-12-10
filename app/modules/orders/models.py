@@ -36,6 +36,9 @@ class DeliveryOrder(Base):
 
     __tablename__ = "delivery_orders"
     __table_args__ = (
+        Index(
+            "ix_orders_pending_due", "due_at", "id", postgresql_where=text("status = 'CREATED'")
+        ),
         CheckConstraint("btrim(recipient_name) <> ''", name="recipient_name"),
         CheckConstraint("recipient_phone ~ '^[+]?[0-9]{7,15}$'", name="recipient_phone"),
         CheckConstraint("due_at > created_at", name="due_after_creation"),
