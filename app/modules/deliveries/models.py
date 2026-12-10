@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Identity,
+    Index,
     String,
     UniqueConstraint,
 )
@@ -28,6 +29,7 @@ class DeliveryAttempt(Base):
 
     __tablename__ = "delivery_attempts"
     __table_args__ = (
+        Index("ix_attempts_finished_at", "finished_at", "id"),
         UniqueConstraint("order_id"),
         UniqueConstraint("assignment_id"),
         ForeignKeyConstraint(

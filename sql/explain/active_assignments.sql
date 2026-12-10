@@ -1,5 +1,7 @@
--- TODO: EXPLAIN (ANALYZE, BUFFERS) for dispatch listing open assignments,
--- ordered by assigned_at and id with a representative page size.
--- Also record the existing partial unique index used by an active courier
--- point lookup (courier_id supplied, ended_at NULL).
--- Compare the listing plan with and without the optional active scan index.
+-- Dispatcher queue by assignment time; integrity indexes remain in both variants.
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+SELECT id, order_id, courier_id, assigned_at
+FROM courier.courier_assignments
+WHERE ended_at IS NULL
+ORDER BY assigned_at, id
+LIMIT 25

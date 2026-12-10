@@ -31,6 +31,12 @@ class CourierAssignment(Base):
 
     __tablename__ = "courier_assignments"
     __table_args__ = (
+        Index(
+            "ix_assignments_active_time",
+            "assigned_at",
+            "id",
+            postgresql_where=text("ended_at IS NULL"),
+        ),
         UniqueConstraint("id", "order_id"),
         CheckConstraint("(ended_at IS NULL) = (end_reason IS NULL)", name="end_time_and_reason"),
         CheckConstraint("ended_at IS NULL OR ended_at >= assigned_at", name="end_time_order"),
