@@ -8,6 +8,10 @@ RUN python -m pip install --no-cache-dir --requirement requirements.lock \
     && useradd --system --uid 10001 --no-create-home app
 
 COPY app/ app/
+COPY alembic.ini ./
+COPY migrations/ migrations/
+COPY sql/ sql/
+COPY scripts/ scripts/
 USER app
 
 EXPOSE 8000
