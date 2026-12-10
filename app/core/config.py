@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     db_migration_user: str = "courier_migrator"
     db_migration_password: SecretStr | None = None
     jwt_secret: SecretStr | None = None
+    demo_password: SecretStr | None = None
     jwt_access_ttl_minutes: int = Field(default=30, gt=0)
     jwt_issuer: str = "courier-hub"
     jwt_audience: str = "courier-hub-api"
