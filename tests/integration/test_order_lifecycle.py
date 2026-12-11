@@ -1,46 +1,146 @@
-"""End-to-end order and delivery scenarios."""
+"""Exercise the public order lifecycle using role-scoped HTTP requests."""
 
 import pytest
 from httpx import AsyncClient
 
+from tests.sample import assign_order, login, new_order, order_payload
 
-@pytest.mark.skip(reason="TODO: implement order creation.")
+
 @pytest.mark.asyncio
-async def test_create_order_and_parcels(api_client: AsyncClient) -> None:
-    """Submit an order with valid addresses and two parcels and read both back in order."""
-    raise NotImplementedError
+async def test_create_order_and_parcels(
+    api_client: AsyncClient, operators: dict[str, int]
+) -> None:
+    """Keep parcel positions, recipient details and the initial status event."""
+    order_id = await new_order(api_client)
+    headers = await login(api_client, "customer")
+    response = await api_client.get(f"/orders/{order_id}", headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [p["position"] for p in body["parcels"]] == [1, 2]
+    assert body["recipient_phone"] == order_payload()["recipient_phone"]
+    response = await api_client.get(f"/orders/{order_id}/history", headers=headers)
+    assert response.json()["items"][0]["new_status"] == "CREATED"
 
 
-@pytest.mark.skip(reason="TODO: implement assignment handling.")
 @pytest.mark.asyncio
-async def test_assign_courier(api_client: AsyncClient) -> None:
-    """Assign a courier covering both zones and observe ASSIGNED and active work."""
-    raise NotImplementedError
+async def test_assign_courier(api_client: AsyncClient, operators: dict[str, int]) -> None:
+    """Reserve the courier, list assigned work and deny assignment to customers."""
+    order_id = await new_order(api_client)
+    await assign_order(api_client, order_id)
+    response = await api_client.get(
+        "/orders",
+        headers=await login(api_client, "courier"),
+        params={"status": "ASSIGNED", "limit": 1, "sort": "due_at"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["items"][0]["id"] == order_id
+    forbidden = await api_client.post(
+        f"/dispatch/orders/{order_id}/assign",
+        headers=await login(api_client, "customer"),
+        json={"courier_id": 202},
+    )
+    assert forbidden.status_code == 403
 
 
-@pytest.mark.skip(reason="TODO: implement courier operations.")
 @pytest.mark.asyncio
-async def test_pickup_and_complete(api_client: AsyncClient) -> None:
-    """Pick up an order and complete it with a successful outcome and a closed assignment."""
-    raise NotImplementedError
+async def test_pickup_and_complete(api_client: AsyncClient, operators: dict[str, int]) -> None:
+    """Confirm pickup, register handover, and read the one terminal result."""
+    order_id = await new_order(api_client)
+    assignment_id = await assign_order(api_client, order_id)
+    headers = await login(api_client, "courier")
+    early = await api_client.post(f"/deliveries/{order_id}/complete", headers=headers)
+    assert early.status_code == 409
+    picked = await api_client.post(f"/deliveries/{order_id}/pickup", headers=headers)
+    assert picked.status_code == 200 and picked.json()["picked_up_at"]
+    completed = await api_client.post(f"/deliveries/{order_id}/complete", headers=headers)
+    assert completed.status_code == 201, completed.text
+    assert completed.json()["assignment_id"] == assignment_id
+    assert (
+        await api_client.post(f"/deliveries/{order_id}/complete", headers=headers)
+    ).status_code == 409
+    result = await api_client.get(
+        f"/orders/{order_id}/result", headers=await login(api_client, "customer")
+    )
+    assert result.status_code == 200 and result.json()["outcome"] == "DELIVERED"
 
 
-@pytest.mark.skip(reason="TODO: implement terminal failure handling.")
 @pytest.mark.asyncio
-async def test_fail_only_after_return(api_client: AsyncClient) -> None:
-    """Keep the order in transit until the courier confirms return and records failure."""
-    raise NotImplementedError
+async def test_fail_only_after_return(api_client: AsyncClient, operators: dict[str, int]) -> None:
+    """Retain active work until a return and reason are explicitly confirmed."""
+    order_id = await new_order(api_client)
+    await assign_order(api_client, order_id)
+    headers = await login(api_client, "courier")
+    assert (
+        await api_client.post(f"/deliveries/{order_id}/pickup", headers=headers)
+    ).status_code == 200
+    refused = await api_client.post(
+        f"/deliveries/{order_id}/fail",
+        headers=headers,
+        json={"returned_to_sender": False, "failure_reason": "Absent"},
+    )
+    assert refused.status_code == 422
+    result = await api_client.post(
+        f"/deliveries/{order_id}/fail",
+        headers=headers,
+        json={"returned_to_sender": True, "failure_reason": "Absent"},
+    )
+    assert result.status_code == 201 and result.json()["outcome"] == "FAILED"
 
 
-@pytest.mark.skip(reason="TODO: implement cancellation.")
 @pytest.mark.asyncio
-async def test_cancel_before_pickup(api_client: AsyncClient) -> None:
-    """Cancel an assigned order before pickup and release its courier."""
-    raise NotImplementedError
+async def test_cancel_before_pickup(api_client: AsyncClient, operators: dict[str, int]) -> None:
+    """Cancel assigned work and make the released courier eligible again."""
+    order_id = await new_order(api_client)
+    await assign_order(api_client, order_id)
+    response = await api_client.post(
+        f"/orders/{order_id}/cancel", headers=await login(api_client, "customer")
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "CANCELLED"
+    await assign_order(api_client, await new_order(api_client))
 
 
-@pytest.mark.skip(reason="TODO: implement cancellation policy.")
 @pytest.mark.asyncio
-async def test_reject_cancel_after_pickup(api_client: AsyncClient) -> None:
-    """Reject cancellation after pickup and preserve the current assignment."""
-    raise NotImplementedError
+async def test_reject_cancel_after_pickup(
+    api_client: AsyncClient, operators: dict[str, int]
+) -> None:
+    """Reject cancellation after pickup and preserve IN_TRANSIT."""
+    order_id = await new_order(api_client)
+    await assign_order(api_client, order_id)
+    await api_client.post(
+        f"/deliveries/{order_id}/pickup", headers=await login(api_client, "courier")
+    )
+    headers = await login(api_client, "customer")
+    assert (
+        await api_client.post(f"/orders/{order_id}/cancel", headers=headers)
+    ).status_code == 409
+    order = await api_client.get(f"/orders/{order_id}", headers=headers)
+    assert order.json()["status"] == "IN_TRANSIT"
+
+
+@pytest.mark.asyncio
+async def test_reassignment_and_unassignment(
+    api_client: AsyncClient, operators: dict[str, int]
+) -> None:
+    """Keep both historical assignments while releasing or replacing the expected one."""
+    order_id = await new_order(api_client)
+    old_id = await assign_order(api_client, order_id)
+    route = f"/dispatch/orders/{order_id}"
+    headers = await login(api_client, "dispatcher")
+    replace = await api_client.post(
+        f"{route}/reassign",
+        headers=headers,
+        json={"expected_assignment_id": old_id, "courier_id": 202},
+    )
+    assert replace.status_code == 201, replace.text
+    new_id = replace.json()["id"]
+    stale = await api_client.post(
+        f"{route}/unassign", headers=headers, json={"expected_assignment_id": old_id}
+    )
+    assert stale.status_code == 409
+    release = await api_client.post(
+        f"{route}/unassign", headers=headers, json={"expected_assignment_id": new_id}
+    )
+    assert release.status_code == 200
+    history = await api_client.get(f"{route}/assignments", headers=headers)
+    assert [a["end_reason"] for a in history.json()["items"]] == ["REASSIGNED", "UNASSIGNED"]
