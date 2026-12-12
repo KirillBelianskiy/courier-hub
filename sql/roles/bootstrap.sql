@@ -13,10 +13,10 @@ CREATE ROLE :"app_role" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
 CREATE ROLE :"migration_role" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
     PASSWORD :'migration_password';
 
--- REVOKE ALL ON DATABASE :"db_name" FROM PUBLIC;
--- GRANT CONNECT ON DATABASE :"db_name" TO :"app_role", :"migration_role";
--- GRANT TEMPORARY ON DATABASE :"db_name" TO :"migration_role";
--- REVOKE ALL ON SCHEMA public FROM PUBLIC;
+REVOKE ALL ON DATABASE :"db_name" FROM PUBLIC;
+GRANT CONNECT ON DATABASE :"db_name" TO :"app_role", :"migration_role";
+GRANT TEMPORARY ON DATABASE :"db_name" TO :"migration_role";
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
 
 CREATE SCHEMA courier AUTHORIZATION :"migration_role";
 GRANT USAGE ON SCHEMA courier TO :"app_role";
