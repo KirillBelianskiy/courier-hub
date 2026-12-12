@@ -10,14 +10,12 @@ from app.core.exceptions import require_found
 from app.core.security import Actor, ensure_role
 from app.modules.assignments.repository import AssignmentRepository
 from app.modules.assignments.schemas import AssignmentRead
-from app.modules.couriers.repository import CourierRepository
 from app.modules.deliveries.repository import DeliveryRepository
 from app.modules.deliveries.schemas import (
     DeliveryAttemptRead,
     DeliveryFailure,
     DeliveryHistoryQuery,
 )
-from app.modules.orders.repository import OrderRepository
 
 
 @dataclass(slots=True)
@@ -26,9 +24,7 @@ class DeliveryService:
 
     session: AsyncSession
     deliveries: DeliveryRepository
-    orders: OrderRepository
     assignments: AssignmentRepository
-    couriers: CourierRepository
 
     async def confirm_pickup(self, actor: Actor, order_id: int) -> AssignmentRead:
         """Record pickup on the courier's active assignment and move the order to IN_TRANSIT."""
