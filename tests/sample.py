@@ -1,6 +1,7 @@
 """Test-only control data and operations reused by lifecycle checks."""
 
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 from httpx import AsyncClient
@@ -67,6 +68,7 @@ async def insert_order(
     weight: str = "1.250",
 ) -> int:
     """Stage a new fixture order and optionally its initial composition."""
+    due_at = due_at or datetime.now(UTC) + timedelta(hours=1)
     result = await session.execute(
         text("""
         INSERT INTO courier.delivery_orders(
@@ -77,8 +79,8 @@ async def insert_order(
     """),
         {
             "dropoff_id": dropoff_id,
-            "created_at": due_at - timedelta(hours=1) if due_at else datetime.now(UTC),
-            "due_at": due_at or datetime.now(UTC) + timedelta(hours=1),
+            "created_at": due_at - timedelta(hours=1),
+            "due_at": due_at,
         },
     )
     order_id = int(result.scalar_one())
@@ -88,7 +90,7 @@ async def insert_order(
             INSERT INTO courier.parcels(order_id, position, description, weight_kg)
             VALUES (:id, 1, 'Books', CAST(:weight AS numeric))
         """),
-            {"id": order_id, "weight": weight},
+            {"id": order_id, "weight": Decimal(weight)},
         )
     return order_id
 

@@ -34,9 +34,7 @@ def get_auth_service(session: SessionDep, settings: SettingsDep) -> AuthService:
 
 def get_user_service(session: SessionDep) -> UserService:
     """Bind account operations to user and courier records."""
-    return UserService(
-        session=session, users=UserRepository(session), couriers=CourierRepository(session)
-    )
+    return UserService(session=session, users=UserRepository(session))
 
 
 def get_courier_service(session: SessionDep, settings: SettingsDep) -> CourierService:

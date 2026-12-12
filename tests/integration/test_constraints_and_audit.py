@@ -124,3 +124,48 @@ async def test_status_history_tracks_actual_transitions(
         text("SELECT new_status FROM courier.order_status_history ORDER BY id")
     )
     assert list(rows) == ["CREATED"]
+
+
+async def test_cancellation_after_release_has_its_own_clock(
+    db_session: AsyncSession, operators: dict[str, int]
+) -> None:
+    """A later customer cancellation must not inherit the dispatcher's release time."""
+    async with db_session.begin():
+        order = await insert_order(db_session)
+        ident = await assignment(db_session, order)
+        await db_session.execute(
+            text("SELECT courier.release_assignment(:o,:a,301,NULL)"), {"o": order, "a": ident}
+        )
+    async with db_session.begin():
+        start = await db_session.scalar(text("SELECT clock_timestamp()"))
+        await db_session.execute(text("SELECT courier.cancel_order(:o,101)"), {"o": order})
+        end = await db_session.scalar(text("SELECT clock_timestamp()"))
+    rows = (
+        await db_session.execute(
+            text(
+                "SELECT new_status,actor_id,changed_at FROM courier.order_status_history "
+                "WHERE order_id=:o ORDER BY id DESC LIMIT 2"
+            ),
+            {"o": order},
+        )
+    ).all()
+    cancelled, released = rows
+    assert tuple(cancelled[:2]) == ("CANCELLED", 101)
+    assert tuple(released[:2]) == ("CREATED", 301)
+    assert released.changed_at < start <= cancelled.changed_at <= end
+
+
+async def test_deadline_cannot_drift_from_sla(
+    db_session: AsyncSession, operators: dict[str, int]
+) -> None:
+    """Reject arbitrary extensions even before assignment."""
+    async with db_session.begin():
+        order = await insert_order(db_session)
+    with pytest.raises(DBAPIError, match="Deadline"):
+        async with db_session.begin():
+            await db_session.execute(
+                text(
+                    "UPDATE courier.delivery_orders SET due_at=due_at+interval '1h' WHERE id=:o"
+                ),
+                {"o": order},
+            )
