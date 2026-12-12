@@ -37,7 +37,7 @@ def upgrade() -> None:
     app_role = '"' + settings.db_app_user.replace('"', '""') + '"'
     timezone = "'" + settings.city_timezone.replace("'", "''") + "'"
     for script in SCRIPTS:
-        run_sql(script, APP_ROLE=app_role, CITY_TIMEZONE=timezone)
+        run_sql(f"0001/{script}", APP_ROLE=app_role, CITY_TIMEZONE=timezone)
 
 
 def downgrade() -> None:

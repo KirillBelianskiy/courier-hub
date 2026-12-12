@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import AliasChoices, AliasPath, AwareDatetime, Field, StringConstraints
+from pydantic import AliasChoices, AliasPath, AwareDatetime, ConfigDict, Field, StringConstraints
 
 from app.common.enums import OrderStatus
 from app.common.pagination import PageQuery
@@ -37,6 +37,24 @@ class OrderUpdate(RequestModel):
 
 class OrderCreate(OrderUpdate):
     """Create an order with its full parcel list and two owned address revisions."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "pickup_address_id": 1,
+                    "dropoff_address_id": 18,
+                    "service_level_id": 2,
+                    "recipient_name": "Анна Иванова",
+                    "recipient_phone": "+79990000000",
+                    "parcels": [
+                        {"description": "Книги", "weight_kg": "1.2"},
+                        {"description": "Письмо", "weight_kg": "0.05"},
+                    ],
+                }
+            ]
+        }
+    )
 
     pickup_address_id: EntityId
     dropoff_address_id: EntityId

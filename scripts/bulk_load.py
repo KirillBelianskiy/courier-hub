@@ -1,10 +1,12 @@
 """Load reproducible datasets atomically in dedicated databases."""
 
-from collections import defaultdict, deque
+from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import batched
 from typing import Any
 
-from sqlalchemy import insert, select, text, update
+from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,6 +39,39 @@ class DataLoadError(Exception):
     """Report the failing phase or batch after rolling back the import."""
 
 
+def assignment_batches(
+    assignments: list[CourierAssignment], batch_size: int
+) -> Iterator[tuple[CourierAssignment, ...]]:
+    """Schedule each reservation after both its courier and order predecessors."""
+    waves: dict[int, list[CourierAssignment]] = defaultdict(list)
+    next_courier: dict[int, int] = defaultdict(int)
+    next_order: dict[int, int] = defaultdict(int)
+    for row in sorted(assignments, key=lambda item: (item.assigned_at, item.id)):
+        wave = max(next_courier[row.courier_id], next_order[row.order_id])
+        waves[wave].append(row)
+        next_courier[row.courier_id] = next_order[row.order_id] = wave + 1
+    for wave in sorted(waves):
+        yield from batched(waves[wave], batch_size)
+
+
+async def finish_import(session: AsyncSession) -> None:
+    """Restart identity sequences transactionally after explicit IDs and refresh totals."""
+    for model in (
+        User,
+        ServiceZone,
+        ServiceLevel,
+        Address,
+        DeliveryOrder,
+        Parcel,
+        CourierAssignment,
+        DeliveryAttempt,
+    ):
+        table = f"courier.{model.__tablename__}"
+        next_id = await session.scalar(text(f"SELECT coalesce(max(id), 0) + 1 FROM {table}"))
+        await session.execute(text(f"ALTER SEQUENCE {table}_id_seq RESTART WITH {int(next_id)}"))
+    await session.execute(text("SELECT courier.refresh_zone_daily_statistics()"))
+
+
 async def bulk_load_data(
     session: AsyncSession, dataset: GeneratedDataset, *, batch_size: int = 1_000
 ) -> LoadResult:
@@ -48,10 +83,10 @@ async def bulk_load_data(
 
     async def insert_rows(model: type[Base], rows: list[dict[str, Any]]) -> None:
         nonlocal batches
-        for offset in range(0, len(rows), batch_size):
+        if rows:
             await session.execute(
                 insert(model).execution_options(render_nulls=True),
-                rows[offset : offset + batch_size],
+                rows,
             )
             batches += 1
 
@@ -64,13 +99,58 @@ async def bulk_load_data(
                 update(DeliveryOrder).where(DeliveryOrder.id.in_(ids)).values(status=status)
             )
 
+    async def replay(
+        group: tuple[CourierAssignment, ...], attempts: dict[int, DeliveryAttempt]
+    ) -> None:
+        await insert_rows(
+            CourierAssignment,
+            [
+                data(a) | {"picked_up_at": None, "ended_at": None, "end_reason": None}
+                for a in group
+            ],
+        )
+        await stage([a.order_id for a in group], OrderStatus.ASSIGNED)
+        picked = [a for a in group if a.picked_up_at is not None]
+        if picked:
+            await session.execute(
+                update(CourierAssignment),
+                [{"id": a.id, "picked_up_at": a.picked_up_at} for a in picked],
+            )
+            await stage([a.order_id for a in picked], OrderStatus.IN_TRANSIT)
+        await insert_rows(
+            DeliveryAttempt, [data(attempts[a.id]) for a in group if a.id in attempts]
+        )
+        closed = [a for a in group if a.ended_at is not None]
+        if closed:
+            await session.execute(
+                update(CourierAssignment),
+                [{"id": a.id, "ended_at": a.ended_at, "end_reason": a.end_reason} for a in closed],
+            )
+        await stage(
+            [a.order_id for a in closed if a.end_reason == AssignmentEndReason.REASSIGNED],
+            OrderStatus.CREATED,
+        )
+        await stage(
+            [a.order_id for a in closed if a.end_reason == AssignmentEndReason.CANCELLED],
+            OrderStatus.CANCELLED,
+        )
+        for outcome in DeliveryOutcome:
+            await stage(
+                [
+                    a.order_id
+                    for a in closed
+                    if a.id in attempts and attempts[a.id].outcome == outcome
+                ],
+                OrderStatus(outcome.value),
+            )
+
     try:
         async with session.begin():
             db_name = await session.scalar(text("SELECT current_database()"))
             if not isinstance(db_name, str) or not db_name.endswith(("_demo", "_load")):
                 raise DataLoadError("Seed only a dedicated database ending in _demo or _load")
             await session.execute(text("SELECT pg_advisory_xact_lock(146052127, 2)"))
-            for model in (
+            operational_tables = (
                 User,
                 ServiceZone,
                 ServiceLevel,
@@ -81,7 +161,8 @@ async def bulk_load_data(
                 Parcel,
                 CourierAssignment,
                 DeliveryAttempt,
-            ):
+            )
+            for model in operational_tables:
                 if await session.scalar(select(model).limit(1)) is not None:
                     raise DataLoadError("The seed database must be empty")
             for model, rows in (
@@ -95,94 +176,17 @@ async def bulk_load_data(
                 (Parcel, dataset.parcels),
             ):
                 phase = model.__tablename__
-                values = [data(row) for row in rows]
-                if model is DeliveryOrder:
-                    for run in values:
-                        run["status"] = OrderStatus.CREATED
-                await insert_rows(model, values)
+                for batch in batched(rows, batch_size):
+                    values = [data(row) for row in batch]
+                    if model is DeliveryOrder:
+                        for header in values:
+                            header["status"] = OrderStatus.CREATED
+                    await insert_rows(model, values)
             phase = "order lifecycle"
             await session.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
             attempts = {attempt.assignment_id: attempt for attempt in dataset.attempts}
-            lanes: dict[int, deque[CourierAssignment]] = defaultdict(deque)
-            for assignment in sorted(dataset.assignments, key=lambda item: item.assigned_at):
-                lanes[assignment.courier_id].append(assignment)
-            # Stage at most one active reservation per courier and order in each wave.
-            # A prior assignment must close before a later one for the same order starts.
-            prior_counts: dict[int, int] = defaultdict(int)
-            prior_ids: dict[int, int] = {}
-            for assignment in dataset.assignments:
-                if assignment.end_reason == AssignmentEndReason.REASSIGNED:
-                    prior_counts[assignment.order_id] += 1
-                    prior_ids[assignment.order_id] = assignment.id
-
-            while lanes:
-                wave = []
-                for courier_id in list(lanes):
-                    first = lanes[courier_id][0]
-                    if prior_counts[first.order_id] and prior_ids[first.order_id] != first.id:
-                        continue
-                    wave.append(lanes[courier_id].popleft())
-                    if not lanes[courier_id]:
-                        del lanes[courier_id]
-                if not wave:
-                    raise DataLoadError("The assignment timeline has cyclic dependencies")
-                for offset in range(0, len(wave), batch_size):
-                    group = wave[offset : offset + batch_size]
-                    await insert_rows(
-                        CourierAssignment,
-                        [
-                            data(a) | {"picked_up_at": None, "ended_at": None, "end_reason": None}
-                            for a in group
-                        ],
-                    )
-                    await stage([a.order_id for a in group], OrderStatus.ASSIGNED)
-                    picked = [a for a in group if a.picked_up_at is not None]
-                    if picked:
-                        await session.execute(
-                            update(CourierAssignment),
-                            [{"id": a.id, "picked_up_at": a.picked_up_at} for a in picked],
-                        )
-                        await stage([a.order_id for a in picked], OrderStatus.IN_TRANSIT)
-                    await insert_rows(
-                        DeliveryAttempt, [data(attempts[a.id]) for a in group if a.id in attempts]
-                    )
-                    closed = [a for a in group if a.ended_at is not None]
-                    if closed:
-                        await session.execute(
-                            update(CourierAssignment),
-                            [
-                                {"id": a.id, "ended_at": a.ended_at, "end_reason": a.end_reason}
-                                for a in closed
-                            ],
-                        )
-                    await stage(
-                        [
-                            a.order_id
-                            for a in closed
-                            if a.end_reason == AssignmentEndReason.REASSIGNED
-                        ],
-                        OrderStatus.CREATED,
-                    )
-                    await stage(
-                        [
-                            a.order_id
-                            for a in closed
-                            if a.end_reason == AssignmentEndReason.CANCELLED
-                        ],
-                        OrderStatus.CANCELLED,
-                    )
-                    for outcome in DeliveryOutcome:
-                        await stage(
-                            [
-                                a.order_id
-                                for a in closed
-                                if a.id in attempts and attempts[a.id].outcome == outcome
-                            ],
-                            OrderStatus(outcome.value),
-                        )
-                    for a in closed:
-                        if a.end_reason == AssignmentEndReason.REASSIGNED:
-                            prior_counts[a.order_id] -= 1
+            for group in assignment_batches(dataset.assignments, batch_size):
+                await replay(group, attempts)
             assigned = {a.order_id for a in dataset.assignments}
             cancelled = [
                 o.id
@@ -191,28 +195,27 @@ async def bulk_load_data(
             ]
             for offset in range(0, len(cancelled), batch_size):
                 await stage(cancelled[offset : offset + batch_size], OrderStatus.CANCELLED)
+            # For synthetic cancellations without an assignment there is no ended_at.
+            # Keep their business time reproducible, while audit retains actual import time.
+            await session.execute(
+                text("""
+                UPDATE courier.order_status_history h
+                SET changed_at = o.created_at + interval '5 minutes'
+                FROM courier.delivery_orders o
+                WHERE o.id=h.order_id AND h.previous_status='CREATED' AND h.new_status='CANCELLED'
+            """)
+            )
             phase = "sequence synchronization and statistics refresh"
-            for model in (
-                User,
-                ServiceZone,
-                ServiceLevel,
-                Address,
-                DeliveryOrder,
-                Parcel,
-                CourierAssignment,
-                DeliveryAttempt,
-            ):
-                table = f"courier.{model.__tablename__}"
-                next_id = await session.scalar(
-                    text(f"SELECT coalesce(max(id), 0) + 1 FROM {table}")
-                )
-                await session.execute(
-                    text(f"ALTER SEQUENCE {table}_id_seq RESTART WITH {int(next_id)}")
-                )
-            await session.execute(text("SELECT courier.refresh_zone_daily_statistics()"))
+            await finish_import(session)
+            phase = "committed row count check"
+            actual = 0
+            for model in operational_tables:
+                actual += int(await session.scalar(select(func.count()).select_from(model)))
+            if actual != dataset_row_count(dataset):
+                raise DataLoadError("Unexpected operational row count, import rolled back")
     except SQLAlchemyError as exc:
         sqlstate = getattr(getattr(exc, "orig", None), "sqlstate", "unknown")
         raise DataLoadError(
             f"Import failed during {phase} (SQLSTATE {sqlstate}); transaction rolled back"
         ) from exc
-    return LoadResult(dataset_row_count(dataset), batches)
+    return LoadResult(actual, batches)

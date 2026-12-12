@@ -6,9 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.enums import UserRole
 from app.common.pagination import Page, project_page
-from app.core.exceptions import AccessDenied, StateConflict, require_found
+from app.core.exceptions import AccessDenied, require_found
 from app.core.security import Actor, ensure_role
-from app.modules.couriers.repository import CourierRepository
 from app.modules.users.repository import UserRepository
 from app.modules.users.schemas import UserQuery, UserRead, UserUpdate
 
@@ -19,7 +18,6 @@ class UserService:
 
     session: AsyncSession
     users: UserRepository
-    couriers: CourierRepository
 
     async def get_user(self, actor: Actor, user_id: int) -> UserRead:
         """Read the caller's own account or allow dispatcher access to the requested account."""
@@ -43,11 +41,4 @@ class UserService:
         """Deactivate a customer or an unoccupied courier, or raise StateConflict."""
         ensure_role(actor, UserRole.DISPATCHER)
         async with self.session.begin():
-            profile = await self.couriers.get(user_id, for_update=True)
-            user = require_found(await self.users.get(user_id, for_update=True))
-            if user.role == UserRole.DISPATCHER:
-                raise StateConflict("Dispatcher accounts require administrative provisioning")
-            if profile is not None and await self.couriers.has_active_assignment(user_id):
-                raise StateConflict("The courier has an active assignment")
-            await self.users.deactivate(user)
-            return UserRead.model_validate(user)
+            return UserRead.model_validate(await self.users.deactivate(user_id))

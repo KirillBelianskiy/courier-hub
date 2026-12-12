@@ -55,7 +55,7 @@ class ServiceLevelService:
         """Update an offer or report a conflict when historical terms would change."""
         ensure_role(actor, UserRole.DISPATCHER)
         async with self.session.begin():
-            entry = require_found(await self.service_levels.get(service_level_id, for_update=True))
+            entry = require_found(await self.service_levels.get(service_level_id, lock="update"))
             return ServiceLevelRead.model_validate(
                 await self.service_levels.update(entry, payload)
             )

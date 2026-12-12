@@ -11,7 +11,7 @@ from app.core.exceptions import AccessDenied
 bearer_scheme = HTTPBearer(
     scheme_name="BearerAuth",
     bearerFormat="JWT",
-    description="Supply the access token issued by POST /auth/login.",
+    description="Вставьте access_token из POST /auth/login без префикса Bearer.",
     auto_error=False,
 )
 JWT_ALGORITHM = "HS256"

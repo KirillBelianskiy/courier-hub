@@ -12,7 +12,7 @@ from app.common.enums import UserRole
 from app.core.config import get_settings
 from app.db.models import Base
 from app.modules.auth.service import PASSWORD_HASH
-from app.modules.users.repository import UserRepository
+from app.modules.users.models import User
 
 
 async def create_dispatcher(email: str, name: str, password: str) -> int:
@@ -22,12 +22,14 @@ async def create_dispatcher(email: str, name: str, password: str) -> int:
     engine = create_async_engine(get_settings().database_url(migration=True))
     try:
         async with async_sessionmaker(engine).begin() as session:
-            user = await UserRepository(session).create(
+            user = User(
                 email=email.lower(),
                 full_name=name,
                 password_hash=hashed,
                 role=UserRole.DISPATCHER,
             )
+            session.add(user)
+            await session.flush()
             return user.id
     finally:
         await engine.dispose()

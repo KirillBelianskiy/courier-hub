@@ -10,20 +10,28 @@ from app.common.pagination import PageQuery
 from app.common.schemas import EntityId, ReadModel
 from app.modules.orders.schemas import OrderSummary
 
+EvaluationTime = Annotated[
+    AwareDatetime | None,
+    Field(
+        description="Момент сравнения со сроком и расчёта ожидания. "
+        "По умолчанию сейчас. Статусы и доступность всегда текущие."
+    ),
+]
+
 
 class OperationsQuery(PageQuery):
     """Scope the operational queues to a destination zone and evaluation instant."""
 
     destination_zone_id: EntityId | None = None
-    as_of: AwareDatetime | None = None
+    as_of: EvaluationTime = None
     sort: Literal["id", "created_at", "due_at"] = "due_at"
 
 
 class ReportPeriod(PageQuery):
     """Scope a report to local calendar days in a half-open range."""
 
-    date_from: date
-    date_to: date
+    date_from: date = Field(description="Первый день по времени города")
+    date_to: date = Field(description="Правая граница, день исключён")
     sort: Literal["report_order"] = "report_order"
 
 
@@ -34,10 +42,10 @@ class CourierRankingQuery(ReportPeriod):
 
 
 class ZoneWorkloadQuery(PageQuery):
-    """Set the snapshot time for destination zone backlog reporting."""
+    """Evaluate deadlines against the current destination zone backlog."""
 
     destination_zone_id: EntityId | None = None
-    as_of: AwareDatetime | None = None
+    as_of: EvaluationTime = None
     sort: Literal["zone_id", "overdue_orders", "open_orders"] = "overdue_orders"
 
 
