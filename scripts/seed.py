@@ -32,8 +32,8 @@ async def seed_database(
     if issues:
         raise DataLoadError(f"{len(issues)} validation issues; first: {issues[0]}")
     if demo_password is not None and demo_password.get_secret_value():
-        if len(demo_password.get_secret_value()) < 8:
-            raise DataLoadError("DEMO_PASSWORD must contain at least eight characters")
+        if not 8 <= len(demo_password.get_secret_value()) <= 128:
+            raise DataLoadError("DEMO_PASSWORD must contain 8 to 128 characters")
         enable_demo_login(dataset, demo_password)
     return await bulk_load_data(session, dataset, batch_size=batch_size)
 
@@ -48,7 +48,12 @@ async def run(plan: GenerationPlan, batch_size: int) -> LoadResult:
     try:
         async with async_sessionmaker(engine)() as session:
             return await seed_database(
-                session, plan, batch_size=batch_size, demo_password=settings.demo_password
+                session,
+                plan,
+                batch_size=batch_size,
+                demo_password=settings.demo_password
+                if plan.scale == DatasetScale.STANDARD
+                else None,
             )
     finally:
         await engine.dispose()
