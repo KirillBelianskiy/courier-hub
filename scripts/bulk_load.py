@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from itertools import batched
 from typing import Any
 
-from sqlalchemy import insert, select, text, update
+from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -150,7 +150,7 @@ async def bulk_load_data(
             if not isinstance(db_name, str) or not db_name.endswith(("_demo", "_load")):
                 raise DataLoadError("Seed only a dedicated database ending in _demo or _load")
             await session.execute(text("SELECT pg_advisory_xact_lock(146052127, 2)"))
-            for model in (
+            operational_tables = (
                 User,
                 ServiceZone,
                 ServiceLevel,
@@ -161,7 +161,8 @@ async def bulk_load_data(
                 Parcel,
                 CourierAssignment,
                 DeliveryAttempt,
-            ):
+            )
+            for model in operational_tables:
                 if await session.scalar(select(model).limit(1)) is not None:
                     raise DataLoadError("The seed database must be empty")
             for model, rows in (
@@ -206,9 +207,15 @@ async def bulk_load_data(
             )
             phase = "sequence synchronization and statistics refresh"
             await finish_import(session)
+            phase = "committed row count check"
+            actual = 0
+            for model in operational_tables:
+                actual += int(await session.scalar(select(func.count()).select_from(model)))
+            if actual != dataset_row_count(dataset):
+                raise DataLoadError("Unexpected operational row count, import rolled back")
     except SQLAlchemyError as exc:
         sqlstate = getattr(getattr(exc, "orig", None), "sqlstate", "unknown")
         raise DataLoadError(
             f"Import failed during {phase} (SQLSTATE {sqlstate}); transaction rolled back"
         ) from exc
-    return LoadResult(dataset_row_count(dataset), batches)
+    return LoadResult(actual, batches)
