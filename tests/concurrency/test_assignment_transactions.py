@@ -155,3 +155,80 @@ async def test_naive_check_then_insert_overbooks_a_disposable_table(
         await second.exec_driver_sql("INSERT INTO courier.naive_reservations VALUES (2, 201)")
     async with db_engine.connect() as conn:
         assert await conn.scalar(query) == 2
+
+
+@pytest.mark.parametrize(
+    ("mutation", "conflict"),
+    [
+        ("UPDATE courier.courier_profiles SET is_available=false WHERE user_id=201", "CH409"),
+        ("DELETE FROM courier.courier_zones WHERE courier_id=201 AND zone_id=2", "CH400"),
+        ("SELECT courier.deactivate_account(201)", "CH409"),
+    ],
+)
+async def test_dispatch_rechecks_courier_after_wait(
+    db_engine: AsyncEngine, operators: dict[str, int], mutation: str, conflict: str
+) -> None:
+    """A dispatcher waiting on the profile must see the committed eligibility change."""
+    [order] = await order_ids(db_engine, 1)
+    async with db_engine.begin() as writer:
+        await writer.exec_driver_sql(mutation)
+        task = await blocked_statement(
+            db_engine, "SELECT courier.assign_courier(:o,201,301)", order
+        )
+    assert await asyncio.wait_for(task, 8) == conflict
+    assert await state(db_engine) == (["CREATED"], [], 1, 0)
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "INSERT INTO courier.parcels(order_id,position,description,weight_kg) "
+        "VALUES (:o,2,'More',1)",
+        "DELETE FROM courier.courier_zones WHERE courier_id=201 AND zone_id=2",
+        "SELECT courier.deactivate_account(201)",
+    ],
+)
+async def test_dispatch_freezes_route_and_contents(
+    db_engine: AsyncEngine, operators: dict[str, int], mutation: str
+) -> None:
+    """A just-committed reservation protects parcels, membership and account activity."""
+    [order] = await order_ids(db_engine, 1)
+    async with async_sessionmaker(db_engine).begin() as writer:
+        await assignment(writer, order)
+        task = await blocked_statement(db_engine, mutation, order)
+    assert await asyncio.wait_for(task, 8) == "CH409"
+    assert await state(db_engine) == (["ASSIGNED"], [(order, 201)], 3, 0)
+    async with db_engine.connect() as observer:
+        assert await observer.scalar(text("SELECT count(*) FROM courier.parcels")) == 1
+        assert await observer.scalar(text("SELECT count(*) FROM courier.courier_zones")) == 4
+        assert await observer.scalar(text("SELECT is_active FROM courier.users WHERE id=201"))
+
+
+async def blocked_statement(engine: AsyncEngine, statement: str, order: int) -> asyncio.Task[str]:
+    """Start an independent transaction and wait until PostgreSQL confirms a lock wait."""
+    pid = asyncio.get_running_loop().create_future()
+
+    async def execute() -> str:
+        try:
+            async with engine.begin() as conn:
+                pid.set_result(await conn.scalar(text("SELECT pg_backend_pid()")))
+                await conn.execute(text(statement), {"o": order})
+        except DBAPIError as error:
+            return str(getattr(error.orig, "sqlstate", ""))
+        return "committed"
+
+    task = asyncio.create_task(execute())
+    try:
+        async with asyncio.timeout(8), engine.connect() as observer:
+            backend = await pid
+            while not await observer.scalar(
+                text("SELECT cardinality(pg_blocking_pids(:pid)) > 0"), {"pid": backend}
+            ):
+                if task.done():
+                    pytest.fail(f"Expected a lock wait, got {task.result()}")
+                await asyncio.sleep(0.02)
+    except BaseException:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        raise
+    return task
