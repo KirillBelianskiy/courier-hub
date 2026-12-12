@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 
 import pytest
+from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
@@ -59,3 +60,21 @@ async def test_bad_batch_rolls_back_all_tables(db_engine: AsyncEngine) -> None:
     async with db_engine.connect() as conn:
         for table in ("users", "delivery_orders", "parcels", "audit_log", "order_status_history"):
             assert await conn.scalar(text(f"SELECT count(*) FROM courier.{table}")) == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("test_database", ["demo"], indirect=True)
+async def test_repeat_http_demonstration(db_engine: AsyncEngine, api_client: AsyncClient) -> None:
+    """Run the same HTTP script twice against a seeded disposable database."""
+    from pydantic import SecretStr
+
+    from scripts.demo import demonstrate
+    from tests.sample import DEMO_PASSWORD
+
+    plan = GenerationPlan(
+        scale=DatasetScale.STANDARD, seed=42, reference_at=datetime(2026, 12, 1, tzinfo=UTC)
+    )
+    async with async_sessionmaker(db_engine)() as session:
+        await seed_database(session, plan, demo_password=SecretStr(DEMO_PASSWORD))
+    for _ in range(2):
+        await demonstrate(api_client, DEMO_PASSWORD, "Europe/Moscow")
