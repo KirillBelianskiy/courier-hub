@@ -14,7 +14,7 @@ class ScriptConnection(Protocol):
         ...
 
 
-SQL_DIR = Path(__file__).resolve().parents[1] / "sql"
+SQL_DIR = Path(__file__).resolve().parent / "sql"
 
 
 def run_sql(path: str, **replacements: str) -> None:

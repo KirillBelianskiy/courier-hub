@@ -89,7 +89,14 @@ class AuthService:
                 audience=self.settings.jwt_audience,
                 options={"require": ["sub", "role", "iat", "exp", "iss", "aud"]},
             )
-            user_id = int(claims["sub"])
+            subject = claims["sub"]
+            if not isinstance(subject, str) or not subject.isascii() or not subject.isdecimal():
+                raise ValueError("Invalid subject")
+            if type(claims["iat"]) is not int or type(claims["exp"]) is not int:
+                raise ValueError("Invalid token times")
+            if claims["exp"] <= claims["iat"]:
+                raise ValueError("Invalid lifetime")
+            user_id = int(subject)
             if not 0 < user_id < 2**63:
                 raise ValueError("Invalid subject")
             return AccessClaims(
@@ -98,7 +105,7 @@ class AuthService:
                 datetime.fromtimestamp(claims["iat"], UTC),
                 datetime.fromtimestamp(claims["exp"], UTC),
             )
-        except (jwt.InvalidTokenError, ValueError, TypeError, OverflowError) as exc:
+        except (jwt.InvalidTokenError, ValueError, TypeError, OverflowError, OSError) as exc:
             raise AuthenticationError("Invalid access token") from exc
 
     def hash_password(self, password: SecretStr) -> str:

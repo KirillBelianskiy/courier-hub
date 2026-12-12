@@ -16,6 +16,7 @@ router = APIRouter(prefix="/zones", tags=["Zones"])
 
 @router.post(
     "",
+    summary="Создать зону",
     status_code=201,
     responses=error_responses(401, 403, 409, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -23,12 +24,16 @@ router = APIRouter(prefix="/zones", tags=["Zones"])
 async def create_zone(
     actor: DispatcherActor, payload: ZoneCreate, service: ZoneServiceDep
 ) -> ZoneRead:
-    """Create a service zone with a unique code."""
+    """Доступ — DISPATCHER.
+
+    Код зоны должен быть уникальным.
+    """
     return await service.create_zone(actor, payload)
 
 
 @router.get(
     "",
+    summary="Список зон",
     status_code=200,
     responses=error_responses(401, 403, 503),
     openapi_extra={"x-roles": ["CUSTOMER", "DISPATCHER"]},
@@ -36,12 +41,16 @@ async def create_zone(
 async def list_zones(
     actor: CustomerOrDispatcherActor, query: Annotated[ZoneQuery, Query()], service: ZoneServiceDep
 ) -> Page[ZoneRead]:
-    """List active customer zones or the dispatcher catalog."""
+    """Доступ — CUSTOMER, DISPATCHER.
+
+    Клиент видит только активные зоны.
+    """
     return await service.get_zones(actor, query)
 
 
 @router.get(
     "/{id}",
+    summary="Показать зону",
     status_code=200,
     responses=error_responses(401, 403, 404, 503),
     openapi_extra={"x-roles": ["CUSTOMER", "DISPATCHER"]},
@@ -49,12 +58,16 @@ async def list_zones(
 async def get_zone(
     actor: CustomerOrDispatcherActor, id: EntityId, service: ZoneServiceDep
 ) -> ZoneRead:
-    """Read a visible service zone."""
+    """Доступ — CUSTOMER, DISPATCHER.
+
+    Клиенту недоступны отключённые зоны.
+    """
     return await service.get_zone(actor, id)
 
 
 @router.put(
     "/{id}",
+    summary="Изменить зону",
     status_code=200,
     responses=error_responses(401, 403, 404, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -62,5 +75,8 @@ async def get_zone(
 async def update_zone(
     actor: DispatcherActor, id: EntityId, payload: ZoneUpdate, service: ZoneServiceDep
 ) -> ZoneRead:
-    """Update the display name and activation state."""
+    """Доступ — DISPATCHER.
+
+    Деактивация закрывает зону для новых заказов.
+    """
     return await service.update_zone(actor, id, payload)

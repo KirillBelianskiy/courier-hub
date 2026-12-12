@@ -10,7 +10,6 @@ from app.core.exceptions import require_found
 from app.core.security import Actor, ensure_role
 from app.modules.assignments.repository import AssignmentRepository
 from app.modules.assignments.schemas import AssignmentQuery, AssignmentRead
-from app.modules.couriers.repository import CourierRepository
 from app.modules.orders.repository import OrderRepository
 
 
@@ -21,7 +20,6 @@ class AssignmentService:
     session: AsyncSession
     assignments: AssignmentRepository
     orders: OrderRepository
-    couriers: CourierRepository
 
     async def assign_courier(self, actor: Actor, order_id: int, courier_id: int) -> AssignmentRead:
         """Reserve a free courier for the order by calling the PostgreSQL function."""

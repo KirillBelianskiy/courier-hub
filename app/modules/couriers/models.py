@@ -31,7 +31,11 @@ class CourierProfile(Base):
         back_populates="courier", lazy="raise", passive_deletes="all"
     )
     zones: Mapped[list["ServiceZone"]] = relationship(
-        secondary="courier.courier_zones", back_populates="couriers", viewonly=True, lazy="raise"
+        secondary="courier.courier_zones",
+        order_by="ServiceZone.id",
+        back_populates="couriers",
+        viewonly=True,
+        lazy="raise",
     )
     assignments: Mapped[list["CourierAssignment"]] = relationship(
         back_populates="courier", lazy="raise", passive_deletes="all"

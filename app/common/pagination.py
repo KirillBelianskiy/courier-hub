@@ -12,9 +12,13 @@ from app.common.schemas import RequestModel
 class PageQuery(RequestModel):
     """Limit collection responses and allow an explicit sort direction."""
 
-    limit: Annotated[int, Field(ge=1, le=100)] = 25
-    offset: Annotated[int, Field(ge=0, le=2_147_483_647)] = 0
-    direction: SortDirection = SortDirection.ASC
+    limit: Annotated[int, Field(ge=1, le=100, description="Размер страницы")] = 25
+    offset: Annotated[
+        int, Field(ge=0, le=2_147_483_647, description="Сколько строк пропустить")
+    ] = 0
+    direction: SortDirection = Field(
+        default=SortDirection.ASC, description="Направление сортировки"
+    )
 
 
 class Page[T](BaseModel):

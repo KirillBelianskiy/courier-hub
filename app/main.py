@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -55,7 +55,35 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="Courier Hub API",
     version="0.1.0",
-    description="Manage city courier orders, assignments, deliveries and reports.",
+    description="""1. Войдите через **POST /auth/login** и вставьте access_token в **Authorize**.
+Для смены роли нажмите Logout и введите новый токен. Пароль демостенда задан в DEMO_PASSWORD.
+
+2. Клиент `customer1@example.com` оформляет заказ в Orders. Диспетчер
+`dispatcher@example.com` назначает курьера в Dispatch. Курьеры `courier1@example.com` и
+`courier2@example.com` работают в Deliveries. В стандартном наборе их ID равны 2 и 3.
+
+3. Для вручения выполните pickup → complete. Для возврата замените курьера до забора,
+затем под вторым токеном выполните pickup → fail. Для отмены используйте cancel до pickup.
+Проверяйте историю в Orders и отчёты в Analytics.
+
+Коллекции принимают limit, offset и direction. В sort выбирайте поле из списка.
+Периоды включают date_from и исключают date_to по времени города.""",
+    swagger_ui_parameters={"filter": True, "docExpansion": "list", "defaultModelsExpandDepth": -1},
+    openapi_tags=[
+        {"name": tag}
+        for tag in (
+            "Auth",
+            "Orders",
+            "Dispatch",
+            "Deliveries",
+            "Analytics",
+            "Addresses",
+            "Couriers",
+            "Service levels",
+            "Zones",
+            "Users",
+        )
+    ],
     responses=error_responses(500, 503),
     lifespan=lifespan,
 )
@@ -83,7 +111,9 @@ for router in (
 
 
 @app.get("/health", include_in_schema=False)
-async def health(session: SessionDep) -> dict[str, str]:
+async def health(session: SessionDep, response: Response) -> dict[str, str]:
     """Verify that the runtime role can connect to its database."""
-    await session.execute(text("SELECT 1"))
+    database = await session.scalar(text("SELECT current_database()"))
+    if isinstance(database, str) and database.endswith("_demo"):
+        response.headers["X-Courier-Demo"] = "1"
     return {"status": "ok"}
