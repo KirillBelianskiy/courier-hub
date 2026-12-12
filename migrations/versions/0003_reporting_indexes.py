@@ -10,7 +10,7 @@ down_revision = "0002_address_archiving"
 
 def upgrade() -> None:
     """Index the three representative query access patterns."""
-    run_sql("indexes/performance_candidates.sql")
+    run_sql("0003/performance_candidates.sql")
 
 
 def downgrade() -> None:
