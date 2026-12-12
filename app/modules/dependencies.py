@@ -70,10 +70,7 @@ def get_order_service(session: SessionDep) -> OrderService:
     return OrderService(
         session=session,
         orders=OrderRepository(session),
-        addresses=AddressRepository(session),
         service_levels=ServiceLevelRepository(session),
-        assignments=AssignmentRepository(session),
-        zones=ZoneRepository(session),
         deliveries=DeliveryRepository(session),
     )
 
@@ -84,7 +81,6 @@ def get_assignment_service(session: SessionDep) -> AssignmentService:
         session=session,
         assignments=AssignmentRepository(session),
         orders=OrderRepository(session),
-        couriers=CourierRepository(session),
     )
 
 
@@ -93,9 +89,7 @@ def get_delivery_service(session: SessionDep) -> DeliveryService:
     return DeliveryService(
         session=session,
         deliveries=DeliveryRepository(session),
-        orders=OrderRepository(session),
         assignments=AssignmentRepository(session),
-        couriers=CourierRepository(session),
     )
 
 

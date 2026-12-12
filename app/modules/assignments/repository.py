@@ -21,39 +21,15 @@ class AssignmentRepository:
         """Find an assignment by its identity after a state change."""
         return await self.session.get(CourierAssignment, assignment_id)
 
-    async def get_active(
-        self, order_id: int, *, for_update: bool = False
-    ) -> CourierAssignment | None:
-        """Find the current assignment with optional row locking after the parent locks."""
-        stmt = select(CourierAssignment).where(
-            CourierAssignment.order_id == order_id, CourierAssignment.ended_at.is_(None)
-        )
-        return (
-            await self.session.scalars(stmt.with_for_update() if for_update else stmt)
-        ).one_or_none()
-
-    async def get_active_for_courier(self, courier_id: int) -> CourierAssignment | None:
-        """Check the courier's current work under its profile lock for command handlers."""
+    async def get_active(self, order_id: int) -> CourierAssignment | None:
+        """Read the unique open assignment for the order."""
         return (
             await self.session.scalars(
                 select(CourierAssignment).where(
-                    CourierAssignment.courier_id == courier_id,
-                    CourierAssignment.ended_at.is_(None),
+                    CourierAssignment.order_id == order_id, CourierAssignment.ended_at.is_(None)
                 )
             )
         ).one_or_none()
-
-    async def has_history(self, order_id: int) -> bool:
-        """Check whether an order was ever assigned under its order lock."""
-        return bool(
-            await self.session.scalar(
-                select(
-                    select(CourierAssignment.id)
-                    .where(CourierAssignment.order_id == order_id)
-                    .exists()
-                )
-            )
-        )
 
     async def list_for_order(
         self, order_id: int, query: AssignmentQuery
