@@ -9,12 +9,14 @@ from sqlalchemy.orm import selectinload
 
 from app.common.enums import UserRole
 from app.common.pagination import PageQuery, RepositoryPage
+from app.core.exceptions import ResourceNotFound
 from app.core.security import Actor
 from app.db.queries import paginate
 from app.modules.addresses.models import Address
 from app.modules.assignments.models import CourierAssignment
 from app.modules.orders.models import DeliveryOrder, OrderStatusHistory, Parcel
 from app.modules.orders.schemas import OrderQuery, ParcelWrite
+from app.modules.zones.models import ServiceZone
 
 
 @dataclass(slots=True)
@@ -48,19 +50,55 @@ class OrderRepository:
         await self.session.flush()
         return order
 
-    async def get(
-        self, order_id: int, *, with_route: bool = False, for_update: bool = False
-    ) -> DeliveryOrder | None:
-        """Read the order, optionally load its addresses and lock only the order row."""
-        stmt = select(DeliveryOrder).where(DeliveryOrder.id == order_id)
-        if with_route:
-            stmt = stmt.options(
-                selectinload(DeliveryOrder.pickup_address),
-                selectinload(DeliveryOrder.dropoff_address),
+    async def lock_route(self, customer_id: int, pickup: int, dropoff: int) -> None:
+        """Lock owned addresses and zones in ID order before reading the service level."""
+        ids = {pickup, dropoff}
+        rows = (
+            await self.session.execute(
+                select(Address.id, Address.zone_id)
+                .where(Address.customer_id == customer_id, Address.id.in_(ids))
+                .order_by(Address.id)
+                .with_for_update(read=True)
             )
-        if for_update:
-            stmt = stmt.with_for_update(of=DeliveryOrder)
-        return (await self.session.scalars(stmt)).one_or_none()
+        ).all()
+        if len(rows) != len(ids):
+            raise ResourceNotFound("Address not found")
+        # The insert trigger checks archive and zone activity under these shared locks.
+        await self.session.execute(
+            select(ServiceZone.id)
+            .where(ServiceZone.id.in_({row.zone_id for row in rows}))
+            .order_by(ServiceZone.id)
+            .with_for_update(read=True)
+        )
+
+    async def get(self, order_id: int) -> DeliveryOrder | None:
+        """Read a header for dispatcher history."""
+        return await self.session.get(DeliveryOrder, order_id)
+
+    async def lock_owned(self, order_id: int, customer_id: int) -> DeliveryOrder | None:
+        """Lock only an owned order, keeping inaccessible orders invisible."""
+        return (
+            await self.session.scalars(
+                select(DeliveryOrder)
+                .where(
+                    DeliveryOrder.id == order_id,
+                    DeliveryOrder.pickup_address.has(Address.customer_id == customer_id),
+                )
+                .with_for_update()
+            )
+        ).one_or_none()
+
+    async def has_assignments(self, order_id: int) -> bool:
+        """Check history in a fresh statement after acquiring the order lock."""
+        return bool(
+            await self.session.scalar(
+                select(
+                    select(CourierAssignment.id)
+                    .where(CourierAssignment.order_id == order_id)
+                    .exists()
+                )
+            )
+        )
 
     async def get_visible(self, order_id: int, actor: Actor) -> DeliveryOrder | None:
         """Fetch an authorized order with addresses and ordered parcels eagerly loaded."""
@@ -96,14 +134,6 @@ class OrderRepository:
         }
         return await paginate(self.session, stmt, query, sort[query.sort], DeliveryOrder.id)
 
-    async def set_service_level(
-        self, order: DeliveryOrder, *, service_level_id: int, due_at: datetime
-    ) -> DeliveryOrder:
-        """Stage the service level and new deadline before first assignment."""
-        order.service_level_id = service_level_id
-        order.due_at = due_at
-        return order
-
     async def replace_parcels(self, order_id: int, parcels: list[ParcelWrite]) -> list[Parcel]:
         """Replace parcel rows in request order while the parent order is locked."""
         await self.session.execute(delete(Parcel).where(Parcel.order_id == order_id))
@@ -114,14 +144,6 @@ class OrderRepository:
         self.session.add_all(rows)
         await self.session.flush()
         return rows
-
-    async def list_parcels(self, order_id: int) -> list[Parcel]:
-        """Load parcel rows ordered by their saved position."""
-        return list(
-            await self.session.scalars(
-                select(Parcel).where(Parcel.order_id == order_id).order_by(Parcel.position)
-            )
-        )
 
     async def get_status_history(
         self, order_id: int, query: PageQuery
@@ -134,12 +156,6 @@ class OrderRepository:
         """Set a transaction-local actor for audit and history triggers."""
         await self.session.execute(
             text("SELECT set_config('courier.actor_id', :actor, true)"), {"actor": str(actor_id)}
-        )
-
-    async def call_validate_order_composition(self, order_id: int) -> None:
-        """Invoke the database check for parcel count and total mass."""
-        await self.session.execute(
-            text("SELECT courier.validate_order_composition(:id)"), {"id": order_id}
         )
 
     async def call_cancel_order(self, order_id: int, customer_id: int) -> None:

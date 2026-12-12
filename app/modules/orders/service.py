@@ -9,14 +9,10 @@ from app.common.enums import OrderStatus, UserRole
 from app.common.pagination import Page, PageQuery, project_page
 from app.core.exceptions import (
     BusinessRuleViolation,
-    ResourceNotFound,
     StateConflict,
     require_found,
 )
 from app.core.security import Actor, ensure_role
-from app.modules.addresses.models import Address
-from app.modules.addresses.repository import AddressRepository
-from app.modules.assignments.repository import AssignmentRepository
 from app.modules.deliveries.repository import DeliveryRepository
 from app.modules.deliveries.schemas import DeliveryAttemptRead
 from app.modules.orders.repository import OrderRepository
@@ -28,8 +24,8 @@ from app.modules.orders.schemas import (
     OrderSummary,
     OrderUpdate,
 )
+from app.modules.service_levels.models import ServiceLevel
 from app.modules.service_levels.repository import ServiceLevelRepository
-from app.modules.zones.repository import ZoneRepository
 
 
 @dataclass(slots=True)
@@ -38,33 +34,17 @@ class OrderService:
 
     session: AsyncSession
     orders: OrderRepository
-    addresses: AddressRepository
     service_levels: ServiceLevelRepository
-    assignments: AssignmentRepository
-    zones: ZoneRepository
     deliveries: DeliveryRepository
 
     async def create_order(self, actor: Actor, payload: OrderCreate) -> OrderRead:
         """Create an order and its complete parcel list or roll back on failed validation."""
         ensure_role(actor, UserRole.CUSTOMER)
         async with self.session.begin():
-            addresses: dict[int, Address] = {}
-            for address_id in sorted({payload.pickup_address_id, payload.dropoff_address_id}):
-                address = require_found(
-                    await self.addresses.get(actor.user_id, address_id, for_update=True)
-                )
-                if address.archived_at is not None:
-                    raise BusinessRuleViolation("Archived address cannot be used for new orders")
-                addresses[address_id] = address
-            for zone_id in sorted({address.zone_id for address in addresses.values()}):
-                zone = require_found(await self.zones.get(zone_id, for_update=True))
-                if not zone.is_active:
-                    raise BusinessRuleViolation("A route zone is inactive")
-            level = require_found(
-                await self.service_levels.get(payload.service_level_id, for_update=True)
+            await self.orders.lock_route(
+                actor.user_id, payload.pickup_address_id, payload.dropoff_address_id
             )
-            if not level.is_active:
-                raise BusinessRuleViolation("The service level is inactive")
+            level = await self._active_level(payload.service_level_id)
             await self.orders.set_actor_context(actor.user_id)
             now = datetime.now(UTC)
             order = await self.orders.create(
@@ -93,24 +73,13 @@ class OrderService:
         """Replace parcels and service before first assignment or raise StateConflict."""
         ensure_role(actor, UserRole.CUSTOMER)
         async with self.session.begin():
-            order = require_found(
-                await self.orders.get(order_id, with_route=True, for_update=True)
-            )
-            if order.pickup_address.customer_id != actor.user_id:
-                raise ResourceNotFound("Order not found")
-            if order.status != OrderStatus.CREATED or await self.assignments.has_history(order_id):
+            order = require_found(await self.orders.lock_owned(order_id, actor.user_id))
+            if order.status != OrderStatus.CREATED or await self.orders.has_assignments(order_id):
                 raise StateConflict("Order composition is frozen")
-            level = require_found(
-                await self.service_levels.get(payload.service_level_id, for_update=True)
-            )
-            if not level.is_active:
-                raise BusinessRuleViolation("The service level is inactive")
+            level = await self._active_level(payload.service_level_id)
             await self.orders.set_actor_context(actor.user_id)
-            await self.orders.set_service_level(
-                order,
-                service_level_id=level.id,
-                due_at=order.created_at + timedelta(minutes=level.sla_minutes),
-            )
+            order.service_level_id = level.id
+            order.due_at = order.created_at + timedelta(minutes=level.sla_minutes)
             await self.orders.replace_parcels(order_id, payload.parcels)
             return await self.get_order(actor, order_id)
 
@@ -132,9 +101,11 @@ class OrderService:
             await self.orders.get_status_history(order_id, query), OrderStatusRead, query
         )
 
-    async def validate_order(self, order_id: int) -> None:
-        """Run the database composition check on the shared session."""
-        await self.orders.call_validate_order_composition(order_id)
+    async def _active_level(self, level_id: int) -> ServiceLevel:
+        level = require_found(await self.service_levels.get(level_id, for_update=True))
+        if not level.is_active:
+            raise BusinessRuleViolation("The service level is inactive")
+        return level
 
     async def get_order_result(self, actor: Actor, order_id: int) -> DeliveryAttemptRead:
         """Read a terminal outcome for an order visible to the caller."""

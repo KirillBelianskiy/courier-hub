@@ -144,3 +144,35 @@ async def test_reassignment_and_unassignment(
     assert release.status_code == 200
     history = await api_client.get(f"{route}/assignments", headers=headers)
     assert [a["end_reason"] for a in history.json()["items"]] == ["REASSIGNED", "UNASSIGNED"]
+
+
+@pytest.mark.asyncio
+async def test_replace_parcels_is_atomic_and_scoped(
+    api_client: AsyncClient, operators: dict[str, int]
+) -> None:
+    """An unauthorized or overweight replacement preserves the previous contents."""
+    order = await new_order(api_client)
+    customer = await login(api_client, "customer")
+    path = f"/orders/{order}"
+    replacement = {
+        "service_level_id": 101,
+        "parcels": [{"description": "Letter", "weight_kg": "2"}],
+    }
+    assert (
+        await api_client.put(path, headers=await login(api_client, "other"), json=replacement)
+    ).status_code == 404
+    changed = await api_client.put(path, headers=customer, json=replacement)
+    assert changed.status_code == 200
+    assert [p["description"] for p in changed.json()["parcels"]] == ["Letter"]
+    excess = replacement | {"parcels": [{"description": "Heavy", "weight_kg": "11"}]}
+    assert (await api_client.put(path, headers=customer, json=excess)).status_code == 400
+    assert (await api_client.get(path, headers=customer)).json() == changed.json()
+    ident = await assign_order(api_client, order)
+    dispatcher = await login(api_client, "dispatcher")
+    response = await api_client.post(
+        f"/dispatch/orders/{order}/unassign",
+        headers=dispatcher,
+        json={"expected_assignment_id": ident},
+    )
+    assert response.status_code == 200
+    assert (await api_client.put(path, headers=customer, json=replacement)).status_code == 409
