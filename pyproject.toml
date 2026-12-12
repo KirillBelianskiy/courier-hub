@@ -1,7 +1,7 @@
 [project]
 name = "courier-hub"
 version = "0.1.0"
-description = "Architecture scaffold for a courier delivery information system"
+description = "Courier delivery order management and dispatch API"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
