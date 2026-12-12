@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -83,7 +83,9 @@ for router in (
 
 
 @app.get("/health", include_in_schema=False)
-async def health(session: SessionDep) -> dict[str, str]:
+async def health(session: SessionDep, response: Response) -> dict[str, str]:
     """Verify that the runtime role can connect to its database."""
-    await session.execute(text("SELECT 1"))
+    database = await session.scalar(text("SELECT current_database()"))
+    if isinstance(database, str) and database.endswith("_demo"):
+        response.headers["X-Courier-Demo"] = "1"
     return {"status": "ok"}
