@@ -109,3 +109,21 @@ def test_replay_preserves_both_reservation_timelines() -> None:
     assert any(
         issue.entity == "delivery_attempts" for issue in validate_generated_data(data, plan)
     )
+
+
+def test_swagger_roles_examples_and_deadline_semantics() -> None:
+    """Expose the actual role declarations and usable payloads in Swagger."""
+    from app.modules.assignments.schemas import AssignmentRead
+    from app.modules.orders.schemas import OrderCreate
+
+    schema = app.openapi()
+    for path in schema["paths"].values():
+        for op in path.values():
+            assert all(role in op["description"] for role in op["x-roles"])
+            assert bool(op.get("security")) == bool(op["x-roles"])
+    models = schema["components"]["schemas"]
+    OrderCreate.model_validate(models["OrderCreate"]["examples"][0])
+    AssignmentRead.model_validate(models["AssignmentRead"]["examples"][0])
+    for route in ("pending-orders", "active-deliveries", "zone-workload"):
+        parameters = schema["paths"][f"/analytics/{route}"]["get"]["parameters"]
+        assert "текущие" in next(p["description"] for p in parameters if p["name"] == "as_of")
