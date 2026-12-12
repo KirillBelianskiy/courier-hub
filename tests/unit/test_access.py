@@ -88,3 +88,48 @@ def test_jwt_round_trip_and_expiry() -> None:
     )
     with pytest.raises(AuthenticationError):
         service.verify_access_token(expired)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("sub", " 201"),
+        ("sub", str(2**63)),
+        ("role", "ADMIN"),
+        ("iss", "other"),
+        ("aud", "other"),
+        ("exp", 2**60),
+        ("iat", False),
+        ("iat", None),
+    ],
+)
+def test_signed_invalid_claims(key: str, value: object) -> None:
+    """Reject malformed signed claims before any database lookup."""
+    secret = token_urlsafe(48)
+    session = AsyncSession()
+    service = AuthService(session, UserRepository(session), Settings(jwt_secret=SecretStr(secret)))
+    token = service.create_access_token(Actor(201, UserRole.COURIER))
+    claims = jwt.decode(
+        token.access_token, secret, algorithms=["HS256"], audience=service.settings.jwt_audience
+    )
+    claims[key] = value
+    with pytest.raises(AuthenticationError):
+        service.verify_access_token(jwt.encode(claims, secret, algorithm="HS256"))
+
+
+@pytest.mark.asyncio
+async def test_ownership_and_busy_account_guards(
+    api_client: AsyncClient, operators: dict[str, int]
+) -> None:
+    """Deny cross-customer mutations and deactivation of a working courier."""
+    order_id = await new_order(api_client)
+    other = await login(api_client, "other")
+    assert (await api_client.get("/addresses/101", headers=other)).status_code == 404
+    assert (await api_client.delete("/addresses/101", headers=other)).status_code == 404
+    assert (await api_client.post(f"/orders/{order_id}/cancel", headers=other)).status_code == 404
+    await assign_order(api_client, order_id)
+    dispatcher = await login(api_client, "dispatcher")
+    for user in (201, 301):
+        assert (
+            await api_client.post(f"/users/{user}/deactivate", headers=dispatcher)
+        ).status_code == 409
