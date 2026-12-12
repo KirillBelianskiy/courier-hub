@@ -1,4 +1,4 @@
-"""Assemble services with repositories sharing the request database session."""
+"""Сборка сервисов и репозиториев на общей сессии запроса."""
 
 from typing import Annotated
 
@@ -28,17 +28,17 @@ from app.modules.zones.service import ZoneService
 
 
 def get_auth_service(session: SessionDep, settings: SettingsDep) -> AuthService:
-    """Bind authentication to accounts and deployment settings."""
+    """Создаёт сервис аутентификации с репозиторием пользователей и настройками."""
     return AuthService(session=session, users=UserRepository(session), settings=settings)
 
 
 def get_user_service(session: SessionDep) -> UserService:
-    """Bind account operations to user and courier records."""
+    """Создаёт сервис управления учётными записями."""
     return UserService(session=session, users=UserRepository(session))
 
 
 def get_courier_service(session: SessionDep, settings: SettingsDep) -> CourierService:
-    """Bind courier administration to accounts, zones and credential hashing."""
+    """Создаёт сервис курьеров с доступом к аккаунтам, зонам и хешированию паролей."""
     return CourierService(
         session=session,
         couriers=CourierRepository(session),
@@ -49,24 +49,24 @@ def get_courier_service(session: SessionDep, settings: SettingsDep) -> CourierSe
 
 
 def get_zone_service(session: SessionDep) -> ZoneService:
-    """Bind zone catalog operations to the request session."""
+    """Создаёт сервис справочника зон на сессии запроса."""
     return ZoneService(session=session, zones=ZoneRepository(session))
 
 
 def get_address_service(session: SessionDep) -> AddressService:
-    """Bind the address book and the zone catalog to the request session."""
+    """Создаёт сервис адресной книги и подключает справочник зон."""
     return AddressService(
         session=session, addresses=AddressRepository(session), zones=ZoneRepository(session)
     )
 
 
 def get_service_level_service(session: SessionDep) -> ServiceLevelService:
-    """Bind the delivery offer catalog to the request session."""
+    """Создаёт сервис справочника тарифов на сессии запроса."""
     return ServiceLevelService(session=session, service_levels=ServiceLevelRepository(session))
 
 
 def get_order_service(session: SessionDep) -> OrderService:
-    """Bind order operations to dependencies used in the same transaction."""
+    """Создаёт сервис заказов с репозиториями для общей транзакции."""
     return OrderService(
         session=session,
         orders=OrderRepository(session),
@@ -76,7 +76,7 @@ def get_order_service(session: SessionDep) -> OrderService:
 
 
 def get_assignment_service(session: SessionDep) -> AssignmentService:
-    """Bind assignment operations to shared order and courier state."""
+    """Создаёт сервис назначений с репозиториями назначений и заказов."""
     return AssignmentService(
         session=session,
         assignments=AssignmentRepository(session),
@@ -85,7 +85,7 @@ def get_assignment_service(session: SessionDep) -> AssignmentService:
 
 
 def get_delivery_service(session: SessionDep) -> DeliveryService:
-    """Bind courier actions to assignment and terminal outcome persistence."""
+    """Создаёт сервис доставки с репозиториями назначений и итогов."""
     return DeliveryService(
         session=session,
         deliveries=DeliveryRepository(session),
@@ -94,7 +94,7 @@ def get_delivery_service(session: SessionDep) -> DeliveryService:
 
 
 def get_analytics_service(session: SessionDep, settings: SettingsDep) -> AnalyticsService:
-    """Bind operational and analytical reports to city settings and the database."""
+    """Создаёт сервис аналитики с репозиторием отчётов и настройками города."""
     return AnalyticsService(
         session=session, analytics=AnalyticsRepository(session), settings=settings
     )

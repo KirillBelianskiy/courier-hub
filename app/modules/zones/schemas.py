@@ -1,4 +1,4 @@
-"""Service zone DTOs."""
+"""Схемы справочника зон."""
 
 from typing import Literal
 
@@ -7,21 +7,21 @@ from app.common.schemas import Code, EntityId, Name, ReadModel, RequestModel
 
 
 class ZoneUpdate(RequestModel):
-    """Replace editable zone attributes."""
+    """Новые значения редактируемых полей зоны."""
 
     name: Name
     is_active: bool
 
 
 class ZoneCreate(ZoneUpdate):
-    """Create a zone with a stable business code."""
+    """Данные для создания зоны с постоянным кодом."""
 
     code: Code
     is_active: bool = True
 
 
 class ZoneRead(ReadModel):
-    """Expose the identity, label and activation state of a zone."""
+    """Идентификатор, название и состояние активности зоны."""
 
     id: EntityId
     code: Code
@@ -30,7 +30,7 @@ class ZoneRead(ReadModel):
 
 
 class ZoneQuery(PageQuery):
-    """Filter zones by their activation status."""
+    """Фильтр зон по активности."""
 
     is_active: bool | None = None
     sort: Literal["id", "code", "name"] = "id"

@@ -1,4 +1,4 @@
-"""Open request-scoped async sessions for the application database role."""
+"""Асинхронные сессии PostgreSQL с правами прикладной роли."""
 
 from collections.abc import AsyncIterator
 from typing import Annotated
@@ -10,7 +10,7 @@ from app.core.exceptions import DatabaseUnavailable
 
 
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
-    """Yield one request session and let services own transaction boundaries."""
+    """Выдаёт сессию на запрос. Границы транзакций задают сервисы."""
     factory: async_sessionmaker[AsyncSession] | None = getattr(
         request.app.state, "session_factory", None
     )

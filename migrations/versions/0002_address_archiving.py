@@ -1,4 +1,4 @@
-"""Archive address revisions without changing existing identifiers."""
+"""Архивация версий адресов с сохранением их идентификаторов."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -11,7 +11,7 @@ down_revision = "0001_initial_schema"
 
 
 def upgrade() -> None:
-    """Add a nullable archive timestamp, its check and the active address index."""
+    """Добавляет дату архивации, ограничение и индекс активных адресов."""
     op.add_column(
         "addresses", sa.Column("archived_at", sa.DateTime(timezone=True)), schema="courier"
     )
@@ -34,7 +34,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Remove archiving while retaining all saved address revisions."""
+    """Удаляет механизм архивации с сохранением записей адресов."""
     op.execute("DROP TRIGGER protect_address_revision ON courier.addresses")
     op.execute("DROP FUNCTION courier.protect_address_revision()")
     op.drop_index("ix_addresses_customer_active", table_name="addresses", schema="courier")

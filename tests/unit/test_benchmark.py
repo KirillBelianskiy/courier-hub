@@ -1,4 +1,4 @@
-"""Check reporting logic with synthetic plan fragments, without recording measurements."""
+"""Проверки сводки замеров на синтетических фрагментах планов."""
 
 from pathlib import Path
 
@@ -8,7 +8,7 @@ from scripts.benchmark import INDEXES, NAMES, summarize, update_document
 
 
 def test_representative_plan_and_report_boundaries(tmp_path: Path) -> None:
-    """Use inclusive root buffers and keep the text outside the managed section."""
+    """Проверяет учёт буферов корневого узла и сохранение текста за пределами таблицы."""
     samples = [
         {
             "Execution Time": n,
@@ -49,6 +49,6 @@ def test_representative_plan_and_report_boundaries(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("rows", [(0, 0), (1, 2)])
 def test_reject_unrepresentative_results(rows: tuple[int, int]) -> None:
-    """Refuse empty or changing results."""
+    """Проверяет отказ при пустой выборке или изменении числа строк."""
     with pytest.raises(ValueError, match="row counts"):
         summarize([{"Plan": {"Actual Rows": n}, "Execution Time": 1} for n in rows])

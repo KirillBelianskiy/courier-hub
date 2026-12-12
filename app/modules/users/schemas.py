@@ -1,4 +1,4 @@
-"""User administration and profile DTOs."""
+"""Схемы профилей и управления пользователями."""
 
 from typing import Literal
 
@@ -10,13 +10,13 @@ from app.common.schemas import EntityId, Name, ReadModel, RequestModel
 
 
 class UserUpdate(RequestModel):
-    """Update the display name of the current account."""
+    """Новое отображаемое имя текущего пользователя."""
 
     full_name: Name
 
 
 class UserRead(ReadModel):
-    """Expose public account attributes without the password hash."""
+    """Публичные данные учётной записи без хеша пароля."""
 
     id: EntityId
     email: EmailStr
@@ -27,7 +27,7 @@ class UserRead(ReadModel):
 
 
 class UserQuery(PageQuery):
-    """Filter users by role or activation status."""
+    """Фильтры пользователей по роли и активности."""
 
     role: UserRole | None = None
     is_active: bool | None = None
