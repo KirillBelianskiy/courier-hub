@@ -133,3 +133,38 @@ async def test_ownership_and_busy_account_guards(
         assert (
             await api_client.post(f"/users/{user}/deactivate", headers=dispatcher)
         ).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_protected_routes_reject_missing_and_disallowed_actors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Check actual HTTP guards against Swagger before body parsing or database access."""
+    import re
+
+    from httpx import ASGITransport
+
+    from app.core.dependencies import get_current_actor
+    from app.main import app
+
+    routes = [
+        (method, re.sub(r"{[^}]+}", "1", path), operation["x-roles"])
+        for path, methods in app.openapi()["paths"].items()
+        for method, operation in methods.items()
+    ]
+    assert {path for _, path, roles in routes if not roles} == {"/auth/login", "/auth/register"}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        for method, path, roles in routes:
+            if roles:
+                response = await client.request(method, path)
+                assert response.status_code == 401, (method, path, response.text)
+                assert response.headers["WWW-Authenticate"] == "Bearer"
+
+        for role in UserRole:
+            actor = Actor(101, role)
+            monkeypatch.setitem(app.dependency_overrides, get_current_actor, lambda: actor)
+            for method, path, roles in routes:
+                if roles and role.value not in roles:
+                    response = await client.request(method, path)
+                    assert response.status_code == 403, (role, method, path, response.text)
+                    assert response.json()["detail"]["code"] == "access_denied"
