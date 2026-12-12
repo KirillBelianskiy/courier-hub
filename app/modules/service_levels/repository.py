@@ -1,4 +1,4 @@
-"""Persist and read service levels."""
+"""Запросы к справочнику тарифов."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -18,12 +18,12 @@ from app.modules.service_levels.schemas import (
 
 @dataclass(slots=True)
 class ServiceLevelRepository:
-    """Persist and read service levels."""
+    """Репозиторий тарифов доставки."""
 
     session: AsyncSession
 
     async def create(self, payload: ServiceLevelCreate) -> ServiceLevel:
-        """Stage a new service level with a unique code."""
+        """Добавляет тариф с уникальным кодом."""
         entry = ServiceLevel(**payload.model_dump())
         self.session.add(entry)
         await self.session.flush()
@@ -32,7 +32,7 @@ class ServiceLevelRepository:
     async def get(
         self, service_level_id: int, *, lock: Literal["share", "update"] | None = None
     ) -> ServiceLevel | None:
-        """Share terms between orders and take an exclusive lock only for catalog changes."""
+        """Читает тариф с общей или исключительной блокировкой по запросу."""
         return await self.session.get(
             ServiceLevel,
             service_level_id,
@@ -40,7 +40,7 @@ class ServiceLevelRepository:
         )
 
     async def list_page(self, query: ServiceLevelQuery) -> RepositoryPage[ServiceLevel]:
-        """Page through the catalog using active-state filtering and stable ordering."""
+        """Возвращает страницу тарифов с фильтром активности и стабильной сортировкой."""
         stmt = select(ServiceLevel)
         if query.is_active is not None:
             stmt = stmt.where(ServiceLevel.is_active == query.is_active)
@@ -53,7 +53,7 @@ class ServiceLevelRepository:
         return await paginate(self.session, stmt, query, sort[query.sort], ServiceLevel.id)
 
     async def update(self, level: ServiceLevel, payload: ServiceLevelUpdate) -> ServiceLevel:
-        """Stage permitted changes to the offer."""
+        """Сохраняет разрешённые изменения тарифа."""
         level.name = payload.name
         level.is_active = payload.is_active
         level.sla_minutes = payload.sla_minutes

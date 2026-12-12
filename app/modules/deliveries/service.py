@@ -1,4 +1,4 @@
-"""Coordinate deliveries."""
+"""Выполнение и завершение доставок."""
 
 from dataclasses import dataclass
 
@@ -20,14 +20,14 @@ from app.modules.deliveries.schemas import (
 
 @dataclass(slots=True)
 class DeliveryService:
-    """Coordinate deliveries."""
+    """Сервис операций курьера над доставкой."""
 
     session: AsyncSession
     deliveries: DeliveryRepository
     assignments: AssignmentRepository
 
     async def confirm_pickup(self, actor: Actor, order_id: int) -> AssignmentRead:
-        """Record pickup on the courier's active assignment and move the order to IN_TRANSIT."""
+        """Фиксирует забор по активному назначению и переводит заказ в статус IN_TRANSIT."""
         ensure_role(actor, UserRole.COURIER)
         async with self.session.begin():
             identifier = await self.assignments.call_confirm_pickup(order_id, actor.user_id)
@@ -36,19 +36,19 @@ class DeliveryService:
             )
 
     async def complete_delivery(self, actor: Actor, order_id: int) -> DeliveryAttemptRead:
-        """Record successful handover and close the assignment in one transaction."""
+        """Фиксирует вручение и закрывает назначение в одной транзакции."""
         return await self._finish(actor, order_id, DeliveryOutcome.DELIVERED, None)
 
     async def fail_delivery(
         self, actor: Actor, order_id: int, payload: DeliveryFailure
     ) -> DeliveryAttemptRead:
-        """Record failure after confirmed return and close the courier's assignment."""
+        """Фиксирует неудачную доставку после подтверждения возврата и закрывает назначение."""
         return await self._finish(actor, order_id, DeliveryOutcome.FAILED, payload.failure_reason)
 
     async def get_delivery_history(
         self, actor: Actor, query: DeliveryHistoryQuery
     ) -> Page[DeliveryAttemptRead]:
-        """List the acting courier's actual delivery outcomes."""
+        """Возвращает результаты доставок текущего курьера."""
         ensure_role(actor, UserRole.COURIER)
         return project_page(
             await self.deliveries.list_for_courier(actor.user_id, query),

@@ -1,4 +1,4 @@
-"""Courier profiles and work availability DTOs."""
+"""Схемы профилей и доступности курьеров."""
 
 from typing import Literal
 
@@ -10,25 +10,25 @@ from app.modules.zones.schemas import ZoneRead
 
 
 class CourierCreate(AccountCredentials):
-    """Create an account and courier profile in the same transaction."""
+    """Данные для создания учётной записи, профиля курьера и его зон."""
 
     zone_ids: list[EntityId]
 
 
 class CourierUpdate(RequestModel):
-    """Update the courier's display name."""
+    """Новое отображаемое имя курьера."""
 
     full_name: Name
 
 
 class AvailabilityUpdate(RequestModel):
-    """Set whether the courier accepts new assignments."""
+    """Признак готовности курьера принимать новые назначения."""
 
     is_available: bool
 
 
 class CourierRead(ReadModel):
-    """Expose the profile together with its account and service zones."""
+    """Профиль курьера с учётной записью и зонами обслуживания."""
 
     user_id: EntityId
     user: UserRead
@@ -37,7 +37,7 @@ class CourierRead(ReadModel):
 
 
 class CourierQuery(PageQuery):
-    """Filter and sort courier profiles and their memberships."""
+    """Фильтры и параметры сортировки профилей курьеров."""
 
     zone_id: EntityId | None = None
     is_available: bool | None = None
@@ -46,7 +46,7 @@ class CourierQuery(PageQuery):
 
 
 class AvailableCourierQuery(PageQuery):
-    """List active, willing, unoccupied couriers for an optional order."""
+    """Фильтры свободных и готовых к работе курьеров с учётом заказа."""
 
     order_id: EntityId | None = None
     sort: Literal["user_id", "full_name"] = "user_id"

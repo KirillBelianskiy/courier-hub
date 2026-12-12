@@ -1,4 +1,4 @@
-"""Create an isolated PostgreSQL database and separate owner and runtime roles."""
+"""Тестовая база PostgreSQL и отдельные роли владельца и приложения."""
 
 import asyncio
 import os
@@ -27,14 +27,14 @@ from app.main import app
 
 @dataclass(frozen=True)
 class DatabaseFixture:
-    """Connection URLs and credentials for freshly provisioned test objects."""
+    """Параметры подключения и учётные данные временной тестовой базы."""
 
     owner: URL
     runtime: URL
     settings: Settings
 
     async def migrate(self, *command: str) -> None:
-        """Run the real Alembic entry point against this disposable database."""
+        """Запускает Alembic для временной тестовой базы."""
         env = os.environ | {
             "DB_HOST": self.owner.host or "localhost",
             "DB_PORT": str(self.owner.port or 5432),
@@ -59,7 +59,7 @@ class DatabaseFixture:
 
 @pytest_asyncio.fixture
 async def test_database(request: pytest.FixtureRequest) -> AsyncIterator[DatabaseFixture]:
-    """Provision tools only in a random database, leaving the configured catalog intact."""
+    """Создаёт временную базу и роли с уникальными именами."""
     dsn = os.getenv("COURIER_TEST_ADMIN_DSN")
     if not dsn:
         pytest.skip("Set COURIER_TEST_ADMIN_DSN to a disposable PostgreSQL administrator URL")
@@ -111,7 +111,7 @@ async def test_database(request: pytest.FixtureRequest) -> AsyncIterator[Databas
 
 @pytest_asyncio.fixture
 async def db_engine(test_database: DatabaseFixture) -> AsyncIterator[AsyncEngine]:
-    """Run real migrations and supply independent connections as the migration owner."""
+    """Применяет миграции и открывает независимые подключения от имени владельца."""
     await test_database.migrate("upgrade", "head")
     engine = create_async_engine(test_database.owner, poolclass=NullPool)
     try:
@@ -122,7 +122,7 @@ async def db_engine(test_database: DatabaseFixture) -> AsyncIterator[AsyncEngine
 
 @pytest_asyncio.fixture
 async def db_session(db_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
-    """Provide an isolated PostgreSQL session for direct verification."""
+    """Предоставляет изолированную сессию PostgreSQL для прямых проверок."""
     async with async_sessionmaker(db_engine, expire_on_commit=False)() as session:
         yield session
 
@@ -131,7 +131,7 @@ async def db_session(db_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
 async def api_client(
     db_engine: AsyncEngine, test_database: DatabaseFixture
 ) -> AsyncIterator[AsyncClient]:
-    """Use the least-privilege database role in requests to the real ASGI app."""
+    """Отправляет запросы в ASGI-приложение с правами прикладной роли базы."""
     engine = create_async_engine(test_database.runtime, poolclass=NullPool)
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
     app.dependency_overrides[get_settings] = lambda: test_database.settings
@@ -146,7 +146,7 @@ async def api_client(
 
 @pytest_asyncio.fixture
 async def operators(db_engine: AsyncEngine) -> dict[str, int]:
-    """Create predictable accounts, a route, a service level and two couriers."""
+    """Создаёт тестовые учётные записи, маршрут, тариф и двух курьеров."""
     from app.modules.auth.service import PASSWORD_HASH
     from tests.sample import DEMO_PASSWORD
 

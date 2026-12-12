@@ -1,4 +1,4 @@
-"""Execute versioned PostgreSQL scripts through Alembic's connection."""
+"""Выполнение версионированных SQL-скриптов через соединение Alembic."""
 
 from pathlib import Path
 from typing import Protocol, cast
@@ -7,10 +7,10 @@ from alembic import context, op
 
 
 class ScriptConnection(Protocol):
-    """Driver surface for unparameterized SQL scripts."""
+    """Интерфейс драйвера для выполнения SQL-скрипта без параметров."""
 
     async def execute(self, script: str) -> str:
-        """Execute a trusted migration script."""
+        """Выполняет доверенный SQL-скрипт миграции."""
         ...
 
 
@@ -18,7 +18,7 @@ SQL_DIR = Path(__file__).resolve().parent / "sql"
 
 
 def run_sql(path: str, **replacements: str) -> None:
-    """Run a trusted migration script through asyncpg's unparameterized protocol."""
+    """Выполняет доверенный скрипт миграции через протокол asyncpg без параметров."""
     script = (SQL_DIR / path).read_text(encoding="utf-8")
     for marker, value in replacements.items():
         script = script.replace(marker, value)

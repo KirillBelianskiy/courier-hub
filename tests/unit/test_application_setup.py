@@ -1,4 +1,4 @@
-"""Verify request wiring and deterministic datasets without a PostgreSQL server."""
+"""Проверки маршрутов и воспроизводимости наборов без сервера PostgreSQL."""
 
 from datetime import UTC, datetime
 
@@ -21,7 +21,7 @@ from scripts.generate_data import (
 
 @pytest.mark.asyncio
 async def test_openapi_and_unauthenticated_request() -> None:
-    """Expose Swagger and return a bearer challenge before database access."""
+    """Проверяет доступ к Swagger и ответ с WWW-Authenticate без обращения к базе."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         assert (await client.get("/docs")).status_code == 200
         schema = (await client.get("/openapi.json")).json()
@@ -39,7 +39,7 @@ async def test_openapi_and_unauthenticated_request() -> None:
 
 
 def test_sqlalchemy_postgres_metadata_compiles() -> None:
-    """Compile the complete declarative model and its two partial uniqueness rules."""
+    """Компилирует декларативную схему и проверяет два частичных уникальных индекса."""
     statements: list[str] = []
     engine: MockConnection = create_mock_engine(
         "postgresql+asyncpg://",
@@ -58,7 +58,7 @@ def test_sqlalchemy_postgres_metadata_compiles() -> None:
     ("scale", "minimum"), [(DatasetScale.STANDARD, 1000), (DatasetScale.LOAD, 100000)]
 )
 def test_generated_dataset_sizes(scale: DatasetScale, minimum: int) -> None:
-    """Validate both documented data volumes and every operational order state."""
+    """Проверяет объём двух наборов и наличие всех операционных статусов заказа."""
     plan = GenerationPlan(scale=scale, seed=42, reference_at=datetime(2026, 12, 1, 12, tzinfo=UTC))
     dataset = generate_dataset(plan)
     assert dataset_row_count(dataset) >= minimum
@@ -74,7 +74,7 @@ def test_generated_dataset_sizes(scale: DatasetScale, minimum: int) -> None:
 
 
 def test_sqlstate_translation() -> None:
-    """Map unique conflicts and retryable concurrency failures to public responses."""
+    """Проверяет соответствие ошибок уникальности и конкуренции публичным HTTP-ответам."""
     assert SQL_ERRORS["23505"][0] == 409
     assert SQL_ERRORS["CH409"][0] == 409
     assert SQL_ERRORS["40P01"][0] == 503
@@ -82,7 +82,7 @@ def test_sqlstate_translation() -> None:
 
 
 def test_replay_preserves_both_reservation_timelines() -> None:
-    """Each batch is independent and both demo couriers stay free for live use."""
+    """Проверяет независимость пакетов и доступность двух курьеров для демонстрации."""
     from scripts.bulk_load import assignment_batches
 
     plan = GenerationPlan(
@@ -112,7 +112,7 @@ def test_replay_preserves_both_reservation_timelines() -> None:
 
 
 def test_swagger_roles_examples_and_deadline_semantics() -> None:
-    """Expose the actual role declarations and usable payloads in Swagger."""
+    """Проверяет описания ролей и корректность примеров запросов в Swagger."""
     from app.modules.assignments.schemas import AssignmentRead
     from app.modules.orders.schemas import OrderCreate
 
@@ -131,7 +131,7 @@ def test_swagger_roles_examples_and_deadline_semantics() -> None:
 
 @pytest.mark.asyncio
 async def test_database_disconnect_does_not_expose_driver_text() -> None:
-    """An invalidated connection is a transient error even without a SQLSTATE."""
+    """Проверяет обработку разрыва подключения без SQLSTATE как временной ошибки."""
     from fastapi import Request
     from sqlalchemy.exc import DBAPIError
 
@@ -145,7 +145,7 @@ async def test_database_disconnect_does_not_expose_driver_text() -> None:
 
 @pytest.mark.asyncio
 async def test_validation_does_not_echo_password() -> None:
-    """A validation error for public registration must not reflect the request body."""
+    """Проверяет, что ошибка регистрации не раскрывает поля тела запроса."""
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from app.db.session import get_session
@@ -166,7 +166,7 @@ async def test_validation_does_not_echo_password() -> None:
 
 
 def test_seed_rejects_overlapping_reservations() -> None:
-    """Touching reservations are valid, overlapping order or courier intervals are not."""
+    """Проверяет допустимость смежных назначений и запрет пересечений по заказу или курьеру."""
     from datetime import timedelta
 
     from app.common.enums import AssignmentEndReason

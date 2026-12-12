@@ -1,4 +1,4 @@
-"""Coordinate zones."""
+"""Операции со справочником зон."""
 
 from dataclasses import dataclass
 
@@ -14,19 +14,19 @@ from app.modules.zones.schemas import ZoneCreate, ZoneQuery, ZoneRead, ZoneUpdat
 
 @dataclass(slots=True)
 class ZoneService:
-    """Coordinate zones."""
+    """Сервис управления зонами обслуживания."""
 
     session: AsyncSession
     zones: ZoneRepository
 
     async def create_zone(self, actor: Actor, payload: ZoneCreate) -> ZoneRead:
-        """Create a zone or raise StateConflict for a duplicate code."""
+        """Создаёт зону или вызывает StateConflict при повторе кода."""
         ensure_role(actor, UserRole.DISPATCHER)
         async with self.session.begin():
             return ZoneRead.model_validate(await self.zones.create(payload))
 
     async def get_zone(self, actor: Actor, zone_id: int) -> ZoneRead:
-        """Read a zone visible by role or raise ResourceNotFound."""
+        """Возвращает видимую текущей роли зону или вызывает ResourceNotFound."""
         ensure_role(actor, UserRole.CUSTOMER, UserRole.DISPATCHER)
         entry = require_found(await self.zones.get(zone_id))
         if not entry.is_active and actor.role != UserRole.DISPATCHER:
@@ -34,14 +34,14 @@ class ZoneService:
         return ZoneRead.model_validate(entry)
 
     async def get_zones(self, actor: Actor, query: ZoneQuery) -> Page[ZoneRead]:
-        """Page through visible zones and enforce customer catalog visibility."""
+        """Возвращает страницу зон с учётом доступности для роли пользователя."""
         ensure_role(actor, UserRole.CUSTOMER, UserRole.DISPATCHER)
         if actor.role == UserRole.CUSTOMER:
             query = query.model_copy(update={"is_active": True})
         return project_page(await self.zones.list_page(query), ZoneRead, query)
 
     async def update_zone(self, actor: Actor, zone_id: int, payload: ZoneUpdate) -> ZoneRead:
-        """Change catalog attributes while keeping the stable zone identity."""
+        """Меняет атрибуты зоны с сохранением её идентификатора."""
         ensure_role(actor, UserRole.DISPATCHER)
         async with self.session.begin():
             entry = require_found(await self.zones.get(zone_id, for_update=True))

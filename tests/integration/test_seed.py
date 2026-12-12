@@ -1,4 +1,4 @@
-"""Verify an actual batch load into a dedicated demo database."""
+"""Проверки пакетной загрузки в отдельную демонстрационную базу."""
 
 from datetime import UTC, datetime
 
@@ -15,7 +15,7 @@ from scripts.seed import seed_database
 @pytest.mark.asyncio
 @pytest.mark.parametrize("test_database", ["demo"], indirect=True)
 async def test_batch_seed_with_history(db_engine: AsyncEngine) -> None:
-    """Load one full dataset and refuse a second load into the populated database."""
+    """Загружает полный набор и проверяет отказ при повторной загрузке."""
     plan = GenerationPlan(
         scale=DatasetScale.STANDARD,
         seed=42,
@@ -45,7 +45,7 @@ async def test_batch_seed_with_history(db_engine: AsyncEngine) -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("test_database", ["demo"], indirect=True)
 async def test_bad_batch_rolls_back_all_tables(db_engine: AsyncEngine) -> None:
-    """A late unique constraint failure must roll back earlier batches and triggers."""
+    """Проверяет откат предыдущих пакетов и записей триггеров при нарушении уникальности."""
     from scripts.bulk_load import bulk_load_data
     from scripts.generate_data import generate_dataset
 
@@ -65,7 +65,7 @@ async def test_bad_batch_rolls_back_all_tables(db_engine: AsyncEngine) -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("test_database", ["demo"], indirect=True)
 async def test_repeat_http_demonstration(db_engine: AsyncEngine, api_client: AsyncClient) -> None:
-    """Run the same HTTP script twice against a seeded disposable database."""
+    """Дважды запускает демонстрационный HTTP-сценарий на временной заполненной базе."""
     from pydantic import SecretStr
 
     from scripts.demo import demonstrate

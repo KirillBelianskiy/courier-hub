@@ -1,4 +1,4 @@
-"""Customer registration, credential and token DTOs."""
+"""Схемы регистрации, входа и токенов."""
 
 from typing import Annotated, Literal
 
@@ -8,7 +8,7 @@ from app.common.schemas import Name, RequestModel
 
 
 class LoginRequest(RequestModel):
-    """Accept the credentials of an existing account."""
+    """Учётные данные пользователя для входа."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -21,7 +21,7 @@ class LoginRequest(RequestModel):
 
 
 class AccountCredentials(RequestModel):
-    """Accept credentials and a name for a new account."""
+    """Имя и учётные данные для создания пользователя."""
 
     email: Annotated[EmailStr, Field(max_length=254)]
     password: Annotated[SecretStr, Field(min_length=8, max_length=128)]
@@ -29,11 +29,11 @@ class AccountCredentials(RequestModel):
 
 
 class CustomerRegistration(AccountCredentials):
-    """Create a customer through public registration."""
+    """Данные клиента для публичной регистрации."""
 
 
 class AccessToken(RequestModel):
-    """Return a bearer token and its lifetime in seconds."""
+    """Токен доступа и срок его действия в секундах."""
 
     model_config = ConfigDict(
         json_schema_extra={

@@ -1,4 +1,4 @@
-"""Courier profiles and zone membership persistence."""
+"""Модели профиля курьера и его зон."""
 
 from typing import TYPE_CHECKING
 
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 class CourierProfile(Base):
-    """Extend a courier account with an availability preference."""
+    """Профиль курьера с признаком готовности принимать новые назначения."""
 
     __tablename__ = "courier_profiles"
 
@@ -43,7 +43,7 @@ class CourierProfile(Base):
 
 
 class CourierZone(Base):
-    """Associate one courier with one service zone."""
+    """Связь курьера с одной зоной обслуживания."""
 
     __tablename__ = "courier_zones"
     __table_args__ = (Index("ix_courier_zones_zone_courier", "zone_id", "courier_id"),)

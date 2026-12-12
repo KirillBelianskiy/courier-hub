@@ -1,4 +1,4 @@
-"""Persist and read analytics."""
+"""Запросы аналитики."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, time
@@ -31,12 +31,12 @@ from app.modules.analytics.schemas import (
 
 @dataclass(slots=True)
 class AnalyticsRepository:
-    """Persist and read analytics."""
+    """Репозиторий отчётов на основе SQL и представлений."""
 
     session: AsyncSession
 
     async def get_active_deliveries(self, query: OperationsQuery) -> Page[ActiveDeliveryRow]:
-        """List assigned and picked-up deliveries with their courier and overdue flags."""
+        """Возвращает назначенные доставки и доставки в пути с курьерами и признаком просрочки."""
         return await self._page(
             "active_deliveries",
             ActiveDeliveryRow,
@@ -47,7 +47,7 @@ class AnalyticsRepository:
         )
 
     async def get_pending_orders(self, query: OperationsQuery) -> Page[PendingOrderRow]:
-        """List created orders awaiting assignment with parcel totals."""
+        """Возвращает заказы без назначения с итогами по посылкам."""
         return await self._page(
             "pending_orders",
             PendingOrderRow,
@@ -60,7 +60,7 @@ class AnalyticsRepository:
     async def get_courier_performance(
         self, query: ReportPeriod, *, city_timezone: str
     ) -> Page[CourierPerformanceRow]:
-        """Count successful and failed terminal outcomes by actual courier."""
+        """Подсчитывает успешные и неудачные доставки по фактическим исполнителям."""
         return await self._page(
             "courier_performance",
             CourierPerformanceRow,
@@ -72,7 +72,7 @@ class AnalyticsRepository:
     async def get_on_time_delivery_statistics(
         self, query: ReportPeriod, *, city_timezone: str
     ) -> Page[OnTimeDeliveryRow]:
-        """Group successful on-time deliveries by destination zone and service level."""
+        """Группирует успешные доставки в срок по зонам назначения и тарифам."""
         return await self._page(
             "on_time_delivery_statistics",
             OnTimeDeliveryRow,
@@ -85,7 +85,7 @@ class AnalyticsRepository:
     async def get_average_delivery_time(
         self, query: ReportPeriod, *, city_timezone: str
     ) -> Page[AverageDeliveryTimeRow]:
-        """Calculate mean elapsed duration from creation to successful handover."""
+        """Вычисляет среднее время от создания заказа до вручения."""
         return await self._page(
             "average_delivery_time",
             AverageDeliveryTimeRow,
@@ -97,7 +97,7 @@ class AnalyticsRepository:
     async def get_courier_ranking(
         self, query: CourierRankingQuery, *, city_timezone: str
     ) -> Page[CourierRankingRow]:
-        """Rank eligible couriers by success rate and on-time handovers over the report period."""
+        """Ранжирует курьеров по успешности и вручениям в срок за период."""
         return await self._page(
             "courier_ranking",
             CourierRankingRow,
@@ -108,7 +108,7 @@ class AnalyticsRepository:
         )
 
     async def get_daily_delivery_dynamics(self, query: ReportPeriod) -> Page[DailyDeliveryRow]:
-        """Return daily terminal totals and the change relative to the prior day."""
+        """Возвращает итоги доставок по дням и изменение к предыдущему дню."""
         return await self._page(
             "daily_delivery_dynamics",
             DailyDeliveryRow,
@@ -118,7 +118,7 @@ class AnalyticsRepository:
         )
 
     async def get_zone_workload(self, query: ZoneWorkloadQuery) -> Page[ZoneWorkloadRow]:
-        """Count current open workload and overdue orders by destination zone."""
+        """Подсчитывает открытые и просроченные заказы по зонам назначения."""
         return await self._page(
             "zone_workload",
             ZoneWorkloadRow,
@@ -133,14 +133,14 @@ class AnalyticsRepository:
         )
 
     async def refresh_materialized_views(self) -> RefreshResult:
-        """Refresh the daily zone materialized view through its restricted database wrapper."""
+        """Обновляет материализованное представление через функцию базы данных."""
         result = await self.session.execute(text("SELECT courier.refresh_zone_daily_statistics()"))
         return RefreshResult(
             view_name="mv_zone_daily_statistics", refreshed_at=result.scalar_one()
         )
 
     async def get_lifetime_performance(self, query: PageQuery) -> Page[CourierPerformanceRow]:
-        """Read the view's lifetime courier counts with the success percentage."""
+        """Возвращает число доставок и долю успешных за всё время."""
         return await self._page("courier_lifetime", CourierPerformanceRow, query, {}, "courier_id")
 
     async def _page[T: BaseModel](
@@ -186,6 +186,6 @@ class AnalyticsRepository:
 
 @lru_cache
 def report_sql(name: str) -> str:
-    """Read a repository-owned SQL template."""
+    """Читает SQL-шаблон отчёта из репозитория."""
     sql = Path(__file__).resolve().parents[3] / "sql" / "queries" / f"{name}.sql"
     return sql.read_text(encoding="utf-8").strip()
