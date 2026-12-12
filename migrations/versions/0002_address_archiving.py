@@ -30,7 +30,7 @@ def upgrade() -> None:
     )
     role = '"' + get_settings().db_app_user.replace('"', '""') + '"'
     op.execute(f"GRANT UPDATE (archived_at) ON courier.addresses TO {role}")
-    run_sql("triggers/protect_address_revision.sql")
+    run_sql("0002/protect_address_revision.sql")
 
 
 def downgrade() -> None:
@@ -38,5 +38,7 @@ def downgrade() -> None:
     op.execute("DROP TRIGGER protect_address_revision ON courier.addresses")
     op.execute("DROP FUNCTION courier.protect_address_revision()")
     op.drop_index("ix_addresses_customer_active", table_name="addresses", schema="courier")
-    op.drop_constraint("ck_addresses_archive_time", "addresses", type_="check", schema="courier")
+    op.drop_constraint(
+        op.f("ck_addresses_archive_time"), "addresses", type_="check", schema="courier"
+    )
     op.drop_column("addresses", "archived_at", schema="courier")
