@@ -77,7 +77,7 @@ async def run(start: datetime, repeats: int) -> dict[str, Any]:
                 for index in INDEXES:
                     await conn.exec_driver_sql(f"DROP INDEX IF EXISTS courier.{index}")
                 before = await measure(conn, parameters, repeats)
-                definitions = (ROOT / "sql/indexes/performance_candidates.sql").read_text()
+                definitions = (ROOT / "migrations/sql/0003/performance_candidates.sql").read_text()
                 for ddl in definitions.split(";"):
                     if ddl.strip():
                         await conn.exec_driver_sql(ddl)
