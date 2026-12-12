@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, ConfigDict, StringConstraints
+from pydantic import AwareDatetime, ConfigDict, StringConstraints, field_validator
 
 from app.common.enums import DeliveryOutcome
 from app.common.pagination import PageQuery
@@ -24,6 +24,14 @@ class DeliveryFailure(RequestModel):
 
     failure_reason: FailureReason
     returned_to_sender: Literal[True]
+
+    @field_validator("returned_to_sender", mode="before")
+    @classmethod
+    def require_confirmation(cls, value: object) -> Literal[True]:
+        """Only JSON true confirms the physical return of the parcels."""
+        if value is not True:
+            raise ValueError("Confirm the return with true")
+        return True
 
 
 class DeliveryAttemptRead(ReadModel):
