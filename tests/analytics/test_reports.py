@@ -132,3 +132,57 @@ async def test_ranking_handles_ties_before_paging(
     report = await AnalyticsRepository(db_session).get_courier_ranking(query, city_timezone="UTC")
     assert report.total == 2
     assert [(entry.rank, entry.courier_id) for entry in report.items] == [(1, 202)]
+
+
+async def test_as_of_only_changes_elapsed_time_and_overdue(
+    db_session: AsyncSession, operators: dict[str, int]
+) -> None:
+    """Keep live rows even for a deadline comparison before order creation."""
+    from app.modules.analytics.schemas import OperationsQuery, ZoneWorkloadQuery
+
+    async with db_session.begin():
+        order = await insert_order(db_session, due_at=FIRST)
+    reports = AnalyticsRepository(db_session)
+    for minutes, overdue, waiting in [(-90, False, 0), (0, False, 60), (30, True, 90)]:
+        instant = FIRST + timedelta(minutes=minutes)
+        pending = await reports.get_pending_orders(OperationsQuery(as_of=instant))
+        [row] = pending.items
+        assert (row.id, row.is_overdue, row.waiting_minutes) == (order, overdue, Decimal(waiting))
+        load = await reports.get_zone_workload(
+            ZoneWorkloadQuery(as_of=instant, destination_zone_id=2)
+        )
+        [zone] = load.items
+        assert (zone.open_orders, zone.overdue_orders, zone.available_couriers) == (
+            1,
+            int(overdue),
+            2,
+        )
+    await assignment(db_session, order)
+    assert (await reports.get_pending_orders(OperationsQuery(as_of=FIRST))).total == 0
+    active = await reports.get_active_deliveries(OperationsQuery(as_of=FIRST))
+    assert [(r.id, r.is_overdue) for r in active.items] == [(order, False)]
+
+
+async def test_city_midnight_and_refresh_boundary(
+    db_session: AsyncSession, operators: dict[str, int]
+) -> None:
+    """Include the left boundary in Moscow and refresh the cached calendar explicitly."""
+    start = FIRST.replace(hour=21)
+    period = ReportPeriod(
+        date_from=start.date() + timedelta(days=1), date_to=start.date() + timedelta(days=2)
+    )
+    repo = AnalyticsRepository(db_session)
+    async with db_session.begin():
+        await terminal(db_session, start)
+        await terminal(db_session, start + timedelta(days=1), failed=True)
+        live = await repo.get_average_delivery_time(period, city_timezone="Europe/Moscow")
+        assert [(r.delivered, r.average_minutes) for r in live.items] == [(1, Decimal(60))]
+        assert (await repo.get_daily_delivery_dynamics(period)).items[0].total == 0
+        await repo.refresh_materialized_views()
+        [day] = (await repo.get_daily_delivery_dynamics(period)).items
+        assert (day.successful, day.failed) == (1, 0)
+        lifetime = await repo.get_lifetime_performance(period)
+        assert [(r.successful, r.failed, r.success_pct) for r in lifetime.items] == [
+            (1, 1, Decimal(50)),
+            (0, 0, Decimal(0)),
+        ]
