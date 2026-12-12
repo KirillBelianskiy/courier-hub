@@ -102,7 +102,7 @@ class OrderService:
         )
 
     async def _active_level(self, level_id: int) -> ServiceLevel:
-        level = require_found(await self.service_levels.get(level_id, for_update=True))
+        level = require_found(await self.service_levels.get(level_id, lock="share"))
         if not level.is_active:
             raise BusinessRuleViolation("The service level is inactive")
         return level
