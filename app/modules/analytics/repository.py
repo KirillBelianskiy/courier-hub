@@ -36,7 +36,7 @@ class AnalyticsRepository:
     session: AsyncSession
 
     async def get_active_deliveries(self, query: OperationsQuery) -> Page[ActiveDeliveryRow]:
-        """List picked-up deliveries with the actual assigned courier and overdue flags."""
+        """List assigned and picked-up deliveries with their courier and overdue flags."""
         return await self._page(
             "active_deliveries",
             ActiveDeliveryRow,
