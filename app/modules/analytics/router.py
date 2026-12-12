@@ -38,7 +38,7 @@ async def active_deliveries(
     query: Annotated[OperationsQuery, Query()],
     service: AnalyticsServiceDep,
 ) -> Page[ActiveDeliveryRow]:
-    """List picked-up deliveries and overdue flags."""
+    """List assigned and picked-up deliveries and overdue flags."""
     return await service.get_active_deliveries(actor, query)
 
 
