@@ -424,9 +424,11 @@ def validate_generated_data(
         ):
             add("courier_zones", courier_id, "Unknown courier or zone")
     assignments = {a.id: a for a in dataset.assignments}
+    if len(assignments) != len(dataset.assignments):
+        add("courier_assignments", None, "Duplicate assignment ID")
     active_orders: set[int] = set()
-    active_couriers: set[int] = set()
-    for assignment in assignments.values():
+    reserved_until: dict[tuple[str, int], datetime | None] = {}
+    for assignment in sorted(dataset.assignments, key=lambda a: (a.assigned_at, a.id)):
         linked_order = orders.get(assignment.order_id)
         if (
             linked_order is None
@@ -450,13 +452,19 @@ def validate_generated_data(
             or (ended is None) != (assignment.end_reason is None)
         ):
             add("courier_assignments", assignment.id, "Invalid assignment timeline")
-        if assignment.ended_at is None:
+        for kind, identifier in (
+            ("order", assignment.order_id),
+            ("courier", assignment.courier_id),
+        ):
+            # An open reservation has no end. Exact handovers at ended_at are allowed.
+            previous_end = reserved_until.get((kind, identifier), assignment.assigned_at)
+            if previous_end is None or previous_end > assignment.assigned_at:
+                add("courier_assignments", assignment.id, f"Overlapping {kind} reservations")
+            reserved_until[kind, identifier] = ended
+        if ended is None:
             if (picked is not None) != (linked_order.status == OrderStatus.IN_TRANSIT):
                 add("courier_assignments", assignment.id, "Pickup does not match order state")
-            if assignment.order_id in active_orders or assignment.courier_id in active_couriers:
-                add("courier_assignments", assignment.id, "Duplicate active reservation")
             active_orders.add(assignment.order_id)
-            active_couriers.add(assignment.courier_id)
     attempt_orders: set[int] = set()
     for attempt in dataset.attempts:
         linked_assignment = assignments.get(attempt.assignment_id)
