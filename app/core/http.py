@@ -87,7 +87,12 @@ async def handle_database_error(request: Request, exc: Exception) -> JSONRespons
     sqlstate = getattr(exc.orig, "sqlstate", None) if isinstance(exc, DBAPIError) else None
     if sqlstate in SQL_ERRORS:
         status, code = SQL_ERRORS[sqlstate]
-    elif isinstance(exc, DatabaseTimeout | OSError) or (sqlstate and sqlstate.startswith("08")):
+    elif (
+        isinstance(exc, DatabaseTimeout | OSError)
+        or (isinstance(exc, DBAPIError) and exc.connection_invalidated)
+        or (sqlstate and sqlstate.startswith("08"))
+        or sqlstate in {"57P01", "57P02", "57P03", "53300"}
+    ):
         status, code = 503, "database_unavailable"
     else:
         logger.error("Unhandled database failure for %s (SQLSTATE %s)", request.url.path, sqlstate)

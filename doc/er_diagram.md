@@ -58,6 +58,8 @@ erDiagram
         bigint pickup_address_id FK
         bigint dropoff_address_id FK
         bigint service_level_id FK
+        string recipient_name
+        string recipient_phone
         enum status
         timestamptz due_at
     }

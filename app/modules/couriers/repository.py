@@ -68,16 +68,6 @@ class CourierRepository:
         courier.is_available = is_available
         return courier
 
-    async def list_zone_ids(self, courier_id: int) -> list[int]:
-        """Read the service zone IDs for a courier."""
-        return list(
-            await self.session.scalars(
-                select(CourierZone.zone_id)
-                .where(CourierZone.courier_id == courier_id)
-                .order_by(CourierZone.zone_id)
-            )
-        )
-
     async def add_zone(self, courier_id: int, zone_id: int) -> CourierZone:
         """Stage membership in a service zone."""
         stmt = (
@@ -95,17 +85,6 @@ class CourierRepository:
                 CourierZone.courier_id == courier_id, CourierZone.zone_id == zone_id
             )
         )
-
-    async def has_active_assignment(self, courier_id: int) -> bool:
-        """Check for an assignment without an end timestamp."""
-        exists = (
-            select(CourierAssignment.id)
-            .where(
-                CourierAssignment.courier_id == courier_id, CourierAssignment.ended_at.is_(None)
-            )
-            .exists()
-        )
-        return bool(await self.session.scalar(select(exists)))
 
     async def list_available(self, query: AvailableCourierQuery) -> RepositoryPage[CourierProfile]:
         """List eligible candidates using availability, assignment and optional route filters."""
@@ -130,24 +109,3 @@ class CourierRepository:
                 stmt = stmt.where(CourierProfile.zone_links.any(CourierZone.zone_id == zone_id))
         sort = {"user_id": CourierProfile.user_id, "full_name": User.full_name}
         return await paginate(self.session, stmt, query, sort[query.sort], CourierProfile.user_id)
-
-    async def is_zone_required_by_active_assignment(self, courier_id: int, zone_id: int) -> bool:
-        """Check active pickup and drop-off coverage while the courier profile is locked."""
-        needed = (
-            select(CourierAssignment.id)
-            .join(DeliveryOrder, DeliveryOrder.id == CourierAssignment.order_id)
-            .where(
-                CourierAssignment.courier_id == courier_id,
-                CourierAssignment.ended_at.is_(None),
-                select(Address.id)
-                .where(
-                    Address.id.in_(
-                        (DeliveryOrder.pickup_address_id, DeliveryOrder.dropoff_address_id)
-                    ),
-                    Address.zone_id == zone_id,
-                )
-                .exists(),
-            )
-            .exists()
-        )
-        return bool(await self.session.scalar(select(needed)))

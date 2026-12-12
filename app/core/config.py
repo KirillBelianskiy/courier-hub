@@ -14,6 +14,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
+    http_port: int = Field(default=8000, ge=1, le=65535)
     db_host: str = "localhost"
     db_port: int = Field(default=5432, ge=1, le=65535)
     db_name: str = "courier_hub"

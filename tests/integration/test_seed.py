@@ -1,0 +1,80 @@
+"""Verify an actual batch load into a dedicated demo database."""
+
+from datetime import UTC, datetime
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+
+from scripts.bulk_load import DataLoadError
+from scripts.generate_data import DatasetScale, GenerationPlan
+from scripts.seed import seed_database
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("test_database", ["demo"], indirect=True)
+async def test_batch_seed_with_history(db_engine: AsyncEngine) -> None:
+    """Load one full dataset and refuse a second load into the populated database."""
+    plan = GenerationPlan(
+        scale=DatasetScale.STANDARD,
+        seed=42,
+        reference_at=datetime(2026, 12, 1, 12, tzinfo=UTC),
+    )
+    async with async_sessionmaker(db_engine)() as session:
+        result = await seed_database(session, plan, batch_size=60)
+        assert result.operational_rows >= 1000
+        assert result.batch_count > 1
+        assert (
+            await session.scalar(
+                text("SELECT count(DISTINCT status) FROM courier.delivery_orders")
+            )
+            == 6
+        )
+        assert (
+            await session.scalar(text("SELECT count(*) FROM courier.order_status_history")) > 400
+        )
+        assert (
+            await session.scalar(text("SELECT count(*) FROM courier.mv_zone_daily_statistics")) > 0
+        )
+        await session.rollback()
+        with pytest.raises(DataLoadError, match="must be empty"):
+            await seed_database(session, plan, batch_size=60)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("test_database", ["demo"], indirect=True)
+async def test_bad_batch_rolls_back_all_tables(db_engine: AsyncEngine) -> None:
+    """A late unique constraint failure must roll back earlier batches and triggers."""
+    from scripts.bulk_load import bulk_load_data
+    from scripts.generate_data import generate_dataset
+
+    plan = GenerationPlan(
+        scale=DatasetScale.STANDARD, seed=42, reference_at=datetime(2026, 12, 1, tzinfo=UTC)
+    )
+    data = generate_dataset(plan)
+    data.parcels[-1].id = data.parcels[0].id
+    async with async_sessionmaker(db_engine)() as session:
+        with pytest.raises(DataLoadError, match="parcels .*23505"):
+            await bulk_load_data(session, data, batch_size=50)
+    async with db_engine.connect() as conn:
+        for table in ("users", "delivery_orders", "parcels", "audit_log", "order_status_history"):
+            assert await conn.scalar(text(f"SELECT count(*) FROM courier.{table}")) == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("test_database", ["demo"], indirect=True)
+async def test_repeat_http_demonstration(db_engine: AsyncEngine, api_client: AsyncClient) -> None:
+    """Run the same HTTP script twice against a seeded disposable database."""
+    from pydantic import SecretStr
+
+    from scripts.demo import demonstrate
+    from tests.sample import DEMO_PASSWORD
+
+    plan = GenerationPlan(
+        scale=DatasetScale.STANDARD, seed=42, reference_at=datetime(2026, 12, 1, tzinfo=UTC)
+    )
+    async with async_sessionmaker(db_engine)() as session:
+        await seed_database(session, plan, demo_password=SecretStr(DEMO_PASSWORD))
+    for _ in range(2):
+        await demonstrate(api_client, DEMO_PASSWORD, "Europe/Moscow")

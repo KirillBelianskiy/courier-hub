@@ -1,7 +1,7 @@
 [project]
 name = "courier-hub"
 version = "0.1.0"
-description = "Architecture scaffold for a courier delivery information system"
+description = "Courier delivery order management and dispatch API"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -22,6 +22,7 @@ dev = [
     "mypy>=1.15,<2",
     "pytest>=8.3,<10",
     "pytest-asyncio>=0.26,<2",
+    "pytest-cov>=6,<9",
     "ruff>=0.11,<1",
 ]
 

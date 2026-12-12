@@ -1,6 +1,7 @@
 """Persist and read service levels."""
 
 from dataclasses import dataclass
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,9 +29,15 @@ class ServiceLevelRepository:
         await self.session.flush()
         return entry
 
-    async def get(self, service_level_id: int, *, for_update: bool = False) -> ServiceLevel | None:
-        """Read a service level and optionally lock its terms for validation or update."""
-        return await self.session.get(ServiceLevel, service_level_id, with_for_update=for_update)
+    async def get(
+        self, service_level_id: int, *, lock: Literal["share", "update"] | None = None
+    ) -> ServiceLevel | None:
+        """Share terms between orders and take an exclusive lock only for catalog changes."""
+        return await self.session.get(
+            ServiceLevel,
+            service_level_id,
+            with_for_update={"read": lock == "share"} if lock else None,
+        )
 
     async def list_page(self, query: ServiceLevelQuery) -> RepositoryPage[ServiceLevel]:
         """Page through the catalog using active-state filtering and stable ordering."""

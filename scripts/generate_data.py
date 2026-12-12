@@ -75,7 +75,7 @@ def generate_users(rng: Random, *, count: int, reference_at: datetime) -> list[U
             password_hash="!",
             role=UserRole.DISPATCHER,
             is_active=True,
-            created_at=reference_at,
+            created_at=reference_at - timedelta(days=450),
         )
     ]
     for index in range(2, count + 2):
@@ -236,7 +236,7 @@ def generate_assignments(
             c.user_id
             for c in couriers
             if (
-                c.user_id != 2
+                c.user_id not in (2, 3)
                 or order.status not in (OrderStatus.ASSIGNED, OrderStatus.IN_TRANSIT)
             )
             and zones <= members[c.user_id]
@@ -413,7 +413,7 @@ def validate_generated_data(
             or p.customer_id != d.customer_id
             or level is None
             or not 0 < parcel_weights[order.id] <= level.max_weight_kg
-            or order.due_at <= order.created_at
+            or order.due_at != order.created_at + timedelta(minutes=level.sla_minutes)
         ):
             add("delivery_orders", order.id, "Invalid route, composition, or deadline")
     for courier_id, zone_id in route_access:
@@ -424,9 +424,11 @@ def validate_generated_data(
         ):
             add("courier_zones", courier_id, "Unknown courier or zone")
     assignments = {a.id: a for a in dataset.assignments}
+    if len(assignments) != len(dataset.assignments):
+        add("courier_assignments", None, "Duplicate assignment ID")
     active_orders: set[int] = set()
-    active_couriers: set[int] = set()
-    for assignment in assignments.values():
+    reserved_until: dict[tuple[str, int], datetime | None] = {}
+    for assignment in sorted(dataset.assignments, key=lambda a: (a.assigned_at, a.id)):
         linked_order = orders.get(assignment.order_id)
         if (
             linked_order is None
@@ -441,11 +443,28 @@ def validate_generated_data(
         ]
         if any(a is None or (assignment.courier_id, a.zone_id) not in route_access for a in route):
             add("courier_assignments", assignment.id, "Courier does not cover route")
-        if assignment.ended_at is None:
-            if assignment.order_id in active_orders or assignment.courier_id in active_couriers:
-                add("courier_assignments", assignment.id, "Duplicate active reservation")
+        picked = assignment.picked_up_at
+        ended = assignment.ended_at
+        if (
+            assignment.assigned_at < linked_order.created_at
+            or (picked is not None and picked < assignment.assigned_at)
+            or (ended is not None and ended < (picked or assignment.assigned_at))
+            or (ended is None) != (assignment.end_reason is None)
+        ):
+            add("courier_assignments", assignment.id, "Invalid assignment timeline")
+        for kind, identifier in (
+            ("order", assignment.order_id),
+            ("courier", assignment.courier_id),
+        ):
+            # An open reservation has no end. Exact handovers at ended_at are allowed.
+            previous_end = reserved_until.get((kind, identifier), assignment.assigned_at)
+            if previous_end is None or previous_end > assignment.assigned_at:
+                add("courier_assignments", assignment.id, f"Overlapping {kind} reservations")
+            reserved_until[kind, identifier] = ended
+        if ended is None:
+            if (picked is not None) != (linked_order.status == OrderStatus.IN_TRANSIT):
+                add("courier_assignments", assignment.id, "Pickup does not match order state")
             active_orders.add(assignment.order_id)
-            active_couriers.add(assignment.courier_id)
     attempt_orders: set[int] = set()
     for attempt in dataset.attempts:
         linked_assignment = assignments.get(attempt.assignment_id)
@@ -455,6 +474,8 @@ def validate_generated_data(
             or attempt_order is None
             or linked_assignment.order_id != attempt_order.id
             or linked_assignment.end_reason != AssignmentEndReason.FINISHED
+            or linked_assignment.ended_at != attempt.finished_at
+            or linked_assignment.picked_up_at is None
             or attempt.outcome.value != attempt_order.status.value
             or attempt.order_id in attempt_orders
         ):
@@ -497,12 +518,13 @@ def dataset_row_count(dataset: GeneratedDataset) -> int:
 
 
 def enable_demo_login(dataset: GeneratedDataset, password: SecretStr) -> None:
-    """Enable the documented three demo accounts using a caller-supplied password."""
+    """Enable the documented four demo accounts using a caller-supplied password."""
     hashed = PASSWORD_HASH.hash(password.get_secret_value())
     for user in dataset.users:
         if user.email in {
             "dispatcher@example.com",
             "courier1@example.com",
+            "courier2@example.com",
             "customer1@example.com",
         }:
             user.password_hash = hashed

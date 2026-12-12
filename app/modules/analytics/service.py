@@ -39,7 +39,7 @@ class AnalyticsService:
     async def get_active_deliveries(
         self, actor: Actor, query: OperationsQuery
     ) -> Page[ActiveDeliveryRow]:
-        """List picked-up deliveries with the actual assigned courier and overdue flags."""
+        """List assigned and picked-up deliveries with their courier and overdue flags."""
         ensure_role(actor, UserRole.DISPATCHER)
         await self._check_zone(query.destination_zone_id)
         return await self.analytics.get_active_deliveries(query)
