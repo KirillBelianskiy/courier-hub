@@ -37,19 +37,7 @@ async def terminal(
         )
         active = int(result.scalar_one())
     await session.execute(
-        text("""
-        UPDATE courier.courier_assignments SET assigned_at = :t WHERE id = :id
-    """),
-        {"t": finished - timedelta(minutes=30), "id": active},
-    )
-    await session.execute(
         text("SELECT courier.confirm_pickup(:o, :c)"), {"o": order, "c": courier_id}
-    )
-    await session.execute(
-        text("""
-        UPDATE courier.courier_assignments SET picked_up_at = :t WHERE id = :id
-    """),
-        {"t": finished - timedelta(minutes=20), "id": active},
     )
     await session.execute(
         text("""
@@ -62,6 +50,20 @@ async def terminal(
             "c": courier_id,
             "outcome": "FAILED" if failed else "DELIVERED",
             "reason": "Refused" if failed else None,
+        },
+    )
+    # Shift the entire closed interval together so a test clock before FIRST also works.
+    await session.execute(
+        text("""
+            UPDATE courier.courier_assignments
+               SET assigned_at = :assigned, picked_up_at = :picked, ended_at = :finished
+             WHERE id = :id
+        """),
+        {
+            "id": active,
+            "assigned": finished - timedelta(minutes=30),
+            "picked": finished - timedelta(minutes=20),
+            "finished": finished,
         },
     )
     await session.execute(

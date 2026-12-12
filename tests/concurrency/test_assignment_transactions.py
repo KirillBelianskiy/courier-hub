@@ -130,6 +130,8 @@ async def test_failed_reassign_preserves_original(
         old_id = await assignment(session, first, 201)
         await assignment(session, second, 202)
     before = await state(db_engine)
+    async with db_engine.connect() as observer:
+        history = await observer.scalar(text("SELECT count(*) FROM courier.order_status_history"))
     with pytest.raises(DBAPIError, match="Courier unavailable"):
         async with async_sessionmaker(db_engine).begin() as session:
             await session.execute(
@@ -137,6 +139,21 @@ async def test_failed_reassign_preserves_original(
                 {"o": first, "a": old_id},
             )
     assert await state(db_engine) == before
+    async with db_engine.connect() as observer:
+        assert (
+            await observer.scalar(text("SELECT count(*) FROM courier.order_status_history"))
+            == history
+        )
+        assert (
+            await observer.scalar(
+                text(
+                    "SELECT id FROM courier.courier_assignments "
+                    "WHERE order_id=:o AND ended_at IS NULL"
+                ),
+                {"o": first},
+            )
+            == old_id
+        )
 
 
 async def test_naive_check_then_insert_overbooks_a_disposable_table(
