@@ -21,6 +21,7 @@ router = APIRouter(prefix="/deliveries", tags=["Deliveries"])
 
 @router.get(
     "/history",
+    summary="Мои результаты",
     status_code=200,
     responses=error_responses(401, 403, 503),
     openapi_extra={"x-roles": ["COURIER"]},
@@ -30,12 +31,16 @@ async def delivery_history(
     query: Annotated[DeliveryHistoryQuery, Query()],
     service: DeliveryServiceDep,
 ) -> Page[DeliveryAttemptRead]:
-    """List outcomes recorded by the acting courier."""
+    """Доступ — COURIER.
+
+    Учитываются только фактически завершённые этим курьером доставки.
+    """
     return await service.get_delivery_history(actor, query)
 
 
 @router.post(
     "/{order_id}/pickup",
+    summary="Подтвердить забор",
     status_code=200,
     responses=error_responses(401, 403, 404, 409, 503),
     openapi_extra={"x-roles": ["COURIER"]},
@@ -43,12 +48,16 @@ async def delivery_history(
 async def confirm_pickup(
     actor: CourierActor, order_id: EntityId, service: DeliveryServiceDep
 ) -> AssignmentRead:
-    """Confirm pickup of all parcels on the courier's assignment."""
+    """Доступ — COURIER.
+
+    Все посылки получены. Заказ переходит в IN_TRANSIT.
+    """
     return await service.confirm_pickup(actor, order_id)
 
 
 @router.post(
     "/{order_id}/complete",
+    summary="Подтвердить вручение",
     status_code=201,
     responses=error_responses(401, 403, 404, 409, 503),
     openapi_extra={"x-roles": ["COURIER"]},
@@ -56,12 +65,16 @@ async def confirm_pickup(
 async def complete_delivery(
     actor: CourierActor, order_id: EntityId, service: DeliveryServiceDep
 ) -> DeliveryAttemptRead:
-    """Record successful handover and release the courier."""
+    """Доступ — COURIER.
+
+    После забора фиксирует DELIVERED и освобождает курьера.
+    """
     return await service.complete_delivery(actor, order_id)
 
 
 @router.post(
     "/{order_id}/fail",
+    summary="Зарегистрировать неудачу и возврат",
     status_code=201,
     responses=error_responses(400, 401, 403, 404, 409, 503),
     openapi_extra={"x-roles": ["COURIER"]},
@@ -69,5 +82,8 @@ async def complete_delivery(
 async def fail_delivery(
     actor: CourierActor, order_id: EntityId, payload: DeliveryFailure, service: DeliveryServiceDep
 ) -> DeliveryAttemptRead:
-    """Record failure after the parcels have been returned to their sender."""
+    """Доступ — COURIER.
+
+    Только после возврата отправителю. Нужны причина и returned_to_sender=true.
+    """
     return await service.fail_delivery(actor, order_id, payload)

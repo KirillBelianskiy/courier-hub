@@ -12,21 +12,29 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 
 @router.post(
     "/register",
+    summary="Регистрация клиента",
     status_code=201,
     responses=error_responses(409, 503),
     openapi_extra={"x-roles": []},
 )
 async def register(payload: CustomerRegistration, service: AuthServiceDep) -> UserRead:
-    """Register a new customer account."""
+    """Доступ — без авторизации.
+
+    Поле role запрещено. Новый пользователь получает роль CUSTOMER.
+    """
     return await service.register(payload)
 
 
 @router.post(
     "/login",
+    summary="Получить JWT",
     status_code=200,
     responses=error_responses(401, 503),
     openapi_extra={"x-roles": []},
 )
 async def login(payload: LoginRequest, service: AuthServiceDep) -> AccessToken:
-    """Authenticate an active account and issue a bearer token."""
+    """Доступ — без авторизации.
+
+    Скопируйте access_token в Authorize без префикса Bearer.
+    """
     return await service.authenticate(payload)

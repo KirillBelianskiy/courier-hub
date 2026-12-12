@@ -21,6 +21,7 @@ router = APIRouter(prefix="/service-levels", tags=["Service levels"])
 
 @router.post(
     "",
+    summary="Создать тариф",
     status_code=201,
     responses=error_responses(401, 403, 409, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -28,12 +29,16 @@ router = APIRouter(prefix="/service-levels", tags=["Service levels"])
 async def create_service_level(
     actor: DispatcherActor, payload: ServiceLevelCreate, service: ServiceLevelServiceDep
 ) -> ServiceLevelRead:
-    """Create a delivery offer with weight and time terms."""
+    """Доступ — DISPATCHER.
+
+    Задайте срок в минутах и суммарный лимит веса в килограммах.
+    """
     return await service.create_service_level(actor, payload)
 
 
 @router.get(
     "",
+    summary="Список тарифов",
     status_code=200,
     responses=error_responses(401, 403, 503),
     openapi_extra={"x-roles": ["CUSTOMER", "DISPATCHER"]},
@@ -43,12 +48,16 @@ async def list_service_levels(
     query: Annotated[ServiceLevelQuery, Query()],
     service: ServiceLevelServiceDep,
 ) -> Page[ServiceLevelRead]:
-    """List visible service levels by activation state."""
+    """Доступ — CUSTOMER, DISPATCHER.
+
+    Клиенту доступны только действующие предложения.
+    """
     return await service.get_service_levels(actor, query)
 
 
 @router.get(
     "/{id}",
+    summary="Условия тарифа",
     status_code=200,
     responses=error_responses(401, 403, 404, 503),
     openapi_extra={"x-roles": ["CUSTOMER", "DISPATCHER"]},
@@ -56,12 +65,16 @@ async def list_service_levels(
 async def get_service_level(
     actor: CustomerOrDispatcherActor, id: EntityId, service: ServiceLevelServiceDep
 ) -> ServiceLevelRead:
-    """Read a visible delivery offer and its terms."""
+    """Доступ — CUSTOMER, DISPATCHER.
+
+    Показывает срок и максимальную массу.
+    """
     return await service.get_service_level(actor, id)
 
 
 @router.put(
     "/{id}",
+    summary="Изменить тариф",
     status_code=200,
     responses=error_responses(401, 403, 404, 409, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -72,5 +85,8 @@ async def update_service_level(
     payload: ServiceLevelUpdate,
     service: ServiceLevelServiceDep,
 ) -> ServiceLevelRead:
-    """Update catalog attributes while protecting terms used by existing orders."""
+    """Доступ — DISPATCHER.
+
+    После первого заказа срок и вес фиксируются. Создайте новый тариф.
+    """
     return await service.update_service_level(actor, id, payload)

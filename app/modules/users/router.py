@@ -16,17 +16,22 @@ router = APIRouter(prefix="/users", tags=["Users"])
 
 @router.get(
     "/me",
+    summary="Мой профиль",
     status_code=200,
     responses=error_responses(401, 503),
     openapi_extra={"x-roles": ["CUSTOMER", "COURIER", "DISPATCHER"]},
 )
 async def get_own_user(actor: CurrentActor, service: UserServiceDep) -> UserRead:
-    """Read the authenticated account profile."""
+    """Доступ — CUSTOMER, COURIER, DISPATCHER.
+
+    Показывает ID и роль для текущего токена.
+    """
     return await service.get_user(actor, actor.user_id)
 
 
 @router.put(
     "/me",
+    summary="Изменить моё имя",
     status_code=200,
     responses=error_responses(401, 503),
     openapi_extra={"x-roles": ["CUSTOMER", "COURIER", "DISPATCHER"]},
@@ -34,12 +39,16 @@ async def get_own_user(actor: CurrentActor, service: UserServiceDep) -> UserRead
 async def update_own_user(
     actor: CurrentActor, payload: UserUpdate, service: UserServiceDep
 ) -> UserRead:
-    """Update the authenticated account's display name."""
+    """Доступ — CUSTOMER, COURIER, DISPATCHER.
+
+    Меняет только отображаемое имя.
+    """
     return await service.update_user(actor, payload)
 
 
 @router.get(
     "",
+    summary="Список пользователей",
     status_code=200,
     responses=error_responses(401, 403, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -47,23 +56,31 @@ async def update_own_user(
 async def list_users(
     actor: DispatcherActor, query: Annotated[UserQuery, Query()], service: UserServiceDep
 ) -> Page[UserRead]:
-    """List accounts by role and activation status."""
+    """Доступ — DISPATCHER.
+
+    Фильтры по роли и активности можно сочетать.
+    """
     return await service.get_users(actor, query)
 
 
 @router.get(
     "/{id}",
+    summary="Профиль пользователя",
     status_code=200,
     responses=error_responses(401, 403, 404, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
 )
 async def get_user(actor: DispatcherActor, id: EntityId, service: UserServiceDep) -> UserRead:
-    """Read an account by identifier."""
+    """Доступ — DISPATCHER.
+
+    Возвращает данные выбранной учётной записи.
+    """
     return await service.get_user(actor, id)
 
 
 @router.post(
     "/{id}/deactivate",
+    summary="Деактивировать аккаунт",
     status_code=200,
     responses=error_responses(401, 403, 404, 409, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -71,5 +88,8 @@ async def get_user(actor: DispatcherActor, id: EntityId, service: UserServiceDep
 async def deactivate_user(
     actor: DispatcherActor, id: EntityId, service: UserServiceDep
 ) -> UserRead:
-    """Deactivate the account when it has no active courier work."""
+    """Доступ — DISPATCHER.
+
+    Занятого курьера и диспетчера отключить нельзя.
+    """
     return await service.deactivate_user(actor, id)
