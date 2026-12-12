@@ -163,3 +163,33 @@ async def test_validation_does_not_echo_password() -> None:
             del app.dependency_overrides[get_session]
     assert response.status_code == 422
     assert "private" not in response.text and "DISPATCHER" not in response.text
+
+
+def test_seed_rejects_overlapping_reservations() -> None:
+    """Touching reservations are valid, overlapping order or courier intervals are not."""
+    from datetime import timedelta
+
+    from app.common.enums import AssignmentEndReason
+
+    plan = GenerationPlan(
+        scale=DatasetScale.STANDARD, seed=42, reference_at=datetime(2026, 12, 1, tzinfo=UTC)
+    )
+    data = generate_dataset(plan)
+    assert not validate_generated_data(data, plan)
+    prior = next(a for a in data.assignments if a.end_reason == AssignmentEndReason.REASSIGNED)
+    assert prior.ended_at is not None
+    prior.ended_at += timedelta(seconds=1)
+    assert any(
+        "Overlapping order" in issue.message for issue in validate_generated_data(data, plan)
+    )
+    prior.ended_at -= timedelta(seconds=1)
+
+    active = next(a for a in data.assignments if a.ended_at is None)
+    previous = max(
+        (a for a in data.assignments if a.courier_id == active.courier_id and a.ended_at),
+        key=lambda a: a.assigned_at,
+    )
+    previous.ended_at = active.assigned_at + timedelta(seconds=1)
+    assert any(
+        "Overlapping courier" in issue.message for issue in validate_generated_data(data, plan)
+    )
