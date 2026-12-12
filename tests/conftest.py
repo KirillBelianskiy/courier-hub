@@ -167,6 +167,7 @@ async def operators(db_engine: AsyncEngine) -> dict[str, int]:
         for statement in (
             "INSERT INTO courier.service_zones(id, code, name) "
             "VALUES (1, 'a', 'North'), (2, 'b', 'South')",
+            "ALTER SEQUENCE courier.service_zones_id_seq RESTART WITH 3",
             "INSERT INTO courier.courier_profiles(user_id) VALUES (201), (202)",
             "INSERT INTO courier.courier_zones VALUES (201, 1), (201, 2), (202, 1), (202, 2)",
             "INSERT INTO courier.addresses(id, customer_id, zone_id, street, building) "
