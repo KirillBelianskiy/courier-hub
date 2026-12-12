@@ -88,3 +88,34 @@ def test_invalid_parcel_weight(weight: str) -> None:
     data["parcels"][0]["weight_kg"] = weight
     with pytest.raises(ValidationError, match="weight_kg"):
         OrderCreate.model_validate(data)
+
+
+@pytest.mark.parametrize("confirmation", [1, 1.0, "true"])
+def test_return_requires_json_true(confirmation: object) -> None:
+    """Reject values that compare equal to True without being an explicit confirmation."""
+    with pytest.raises(ValidationError, match="returned_to_sender"):
+        DeliveryFailure.model_validate(
+            {"returned_to_sender": confirmation, "failure_reason": "Absent"}
+        )
+    assert DeliveryFailure(returned_to_sender=True, failure_reason="Absent").returned_to_sender
+
+
+def test_boolean_is_not_a_resource_identifier() -> None:
+    """Do not silently assign a courier or select an address with ID one."""
+    from app.modules.assignments.schemas import AssignCourier
+    from app.modules.couriers.schemas import CourierCreate
+    from tests.sample import DEMO_PASSWORD
+
+    with pytest.raises(ValidationError, match="courier_id"):
+        AssignCourier.model_validate({"courier_id": True})
+    with pytest.raises(ValidationError, match="pickup_address_id"):
+        OrderCreate.model_validate(order_payload() | {"pickup_address_id": True})
+    with pytest.raises(ValidationError, match="zone_ids"):
+        CourierCreate.model_validate(
+            {
+                "email": "new@example.com",
+                "full_name": "Courier",
+                "password": DEMO_PASSWORD,
+                "zone_ids": [True],
+            }
+        )

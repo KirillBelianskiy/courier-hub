@@ -73,12 +73,15 @@ async def test_fail_only_after_return(api_client: AsyncClient, operators: dict[s
     assert (
         await api_client.post(f"/deliveries/{order_id}/pickup", headers=headers)
     ).status_code == 200
-    refused = await api_client.post(
-        f"/deliveries/{order_id}/fail",
-        headers=headers,
-        json={"returned_to_sender": False, "failure_reason": "Absent"},
-    )
-    assert refused.status_code == 422
+    for confirmation in (False, 1):
+        refused = await api_client.post(
+            f"/deliveries/{order_id}/fail",
+            headers=headers,
+            json={"returned_to_sender": confirmation, "failure_reason": "Absent"},
+        )
+        assert refused.status_code == 422
+    order = await api_client.get(f"/orders/{order_id}", headers=headers)
+    assert order.json()["status"] == "IN_TRANSIT"
     result = await api_client.post(
         f"/deliveries/{order_id}/fail",
         headers=headers,
