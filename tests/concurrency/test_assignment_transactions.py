@@ -3,11 +3,12 @@
 import asyncio
 
 import pytest
+from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from tests.sample import assignment, insert_order
+from tests.sample import assignment, insert_order, new_order
 
 pytestmark = pytest.mark.asyncio
 
@@ -33,6 +34,30 @@ async def state(engine: AsyncEngine) -> tuple[list[str], list[tuple[int, int]], 
         audit = await conn.scalar(text("SELECT count(*) FROM courier.audit_log"))
         outcomes = await conn.scalar(text("SELECT count(*) FROM courier.delivery_attempts"))
         return statuses, [(a, b) for a, b in active], int(audit), int(outcomes)
+
+
+async def test_orders_share_terms_but_block_new_sla(
+    db_engine: AsyncEngine, api_client: AsyncClient, operators: dict[str, int]
+) -> None:
+    """The second order may commit while a tariff edit must wait for the first order."""
+    async with async_sessionmaker(db_engine).begin() as first:
+        first_id = await insert_order(first)
+        second_id = await asyncio.wait_for(new_order(api_client), timeout=8)
+        assert second_id != first_id
+        edit = await blocked_statement(
+            db_engine, "UPDATE courier.service_levels SET sla_minutes=90 WHERE id=:o", 101
+        )
+    assert await asyncio.wait_for(edit, 8) == "CH409"
+    async with db_engine.connect() as observer:
+        assert (
+            await observer.scalar(
+                text(
+                    "SELECT count(*) FROM courier.delivery_orders "
+                    "WHERE due_at - created_at = interval '60 minutes'"
+                )
+            )
+            == 2
+        )
 
 
 async def test_assignment_transaction_commits(
