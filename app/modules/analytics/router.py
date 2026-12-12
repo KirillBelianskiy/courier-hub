@@ -29,6 +29,7 @@ router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
 @router.get(
     "/active-deliveries",
+    summary="Активные доставки",
     status_code=200,
     responses=error_responses(401, 403, 404, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -38,12 +39,16 @@ async def active_deliveries(
     query: Annotated[OperationsQuery, Query()],
     service: AnalyticsServiceDep,
 ) -> Page[ActiveDeliveryRow]:
-    """List assigned and picked-up deliveries and overdue flags."""
+    """Доступ — DISPATCHER.
+
+    Назначенные и забранные заказы с признаком просрочки.
+    """
     return await service.get_active_deliveries(actor, query)
 
 
 @router.get(
     "/pending-orders",
+    summary="Очередь назначения",
     status_code=200,
     responses=error_responses(401, 403, 404, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -53,12 +58,16 @@ async def pending_orders(
     query: Annotated[OperationsQuery, Query()],
     service: AnalyticsServiceDep,
 ) -> Page[PendingOrderRow]:
-    """List orders awaiting an assignment with parcel totals."""
+    """Доступ — DISPATCHER.
+
+    Текущие заказы CREATED с весом, числом посылок и временем ожидания.
+    """
     return await service.get_pending_orders(actor, query)
 
 
 @router.get(
     "/courier-performance",
+    summary="Результативность за период",
     status_code=200,
     responses=error_responses(400, 401, 403, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -66,12 +75,16 @@ async def pending_orders(
 async def courier_performance(
     actor: DispatcherActor, query: Annotated[ReportPeriod, Query()], service: AnalyticsServiceDep
 ) -> Page[CourierPerformanceRow]:
-    """Summarize outcomes credited to each actual courier."""
+    """Доступ — DISPATCHER.
+
+    Учитывает курьера, который завершил доставку.
+    """
     return await service.get_courier_performance(actor, query)
 
 
 @router.get(
     "/on-time",
+    summary="Соблюдение сроков",
     status_code=200,
     responses=error_responses(400, 401, 403, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -79,12 +92,16 @@ async def courier_performance(
 async def on_time_delivery_statistics(
     actor: DispatcherActor, query: Annotated[ReportPeriod, Query()], service: AnalyticsServiceDep
 ) -> Page[OnTimeDeliveryRow]:
-    """Measure on-time deliveries by destination zone and service level."""
+    """Доступ — DISPATCHER.
+
+    Вручение ровно в срок засчитывается. Группировка по зоне и тарифу.
+    """
     return await service.get_on_time_delivery_statistics(actor, query)
 
 
 @router.get(
     "/average-delivery-time",
+    summary="Среднее время вручения",
     status_code=200,
     responses=error_responses(400, 401, 403, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -92,12 +109,16 @@ async def on_time_delivery_statistics(
 async def average_delivery_time(
     actor: DispatcherActor, query: Annotated[ReportPeriod, Query()], service: AnalyticsServiceDep
 ) -> Page[AverageDeliveryTimeRow]:
-    """Measure elapsed time from order creation to delivery."""
+    """Доступ — DISPATCHER.
+
+    Минуты от создания до успешной доставки по тарифам.
+    """
     return await service.get_average_delivery_time(actor, query)
 
 
 @router.get(
     "/courier-ranking",
+    summary="Рейтинг курьеров",
     status_code=200,
     responses=error_responses(400, 401, 403, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -107,12 +128,16 @@ async def courier_ranking(
     query: Annotated[CourierRankingQuery, Query()],
     service: AnalyticsServiceDep,
 ) -> Page[CourierRankingRow]:
-    """Rank couriers with sufficient completed work."""
+    """Доступ — DISPATCHER.
+
+    Сравнивает число вручений, долю успеха и количество вручений в срок.
+    """
     return await service.get_courier_ranking(actor, query)
 
 
 @router.get(
     "/daily-dynamics",
+    summary="Динамика по дням",
     status_code=200,
     responses=error_responses(400, 401, 403, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -120,12 +145,16 @@ async def courier_ranking(
 async def daily_dynamics(
     actor: DispatcherActor, query: Annotated[ReportPeriod, Query()], service: AnalyticsServiceDep
 ) -> Page[DailyDeliveryRow]:
-    """Show day-by-day delivery totals and their changes."""
+    """Доступ — DISPATCHER.
+
+    Читает последний снимок. Перед показом вызовите POST /analytics/views/refresh.
+    """
     return await service.get_daily_delivery_dynamics(actor, query)
 
 
 @router.get(
     "/zone-workload",
+    summary="Нагрузка по зонам",
     status_code=200,
     responses=error_responses(401, 403, 404, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -135,12 +164,16 @@ async def zone_workload(
     query: Annotated[ZoneWorkloadQuery, Query()],
     service: AnalyticsServiceDep,
 ) -> Page[ZoneWorkloadRow]:
-    """Show current workload and overdue orders by destination zone."""
+    """Доступ — DISPATCHER.
+
+    Текущие заказы по зонам назначения и число свободных курьеров.
+    """
     return await service.get_zone_workload(actor, query)
 
 
 @router.post(
     "/views/refresh",
+    summary="Обновить дневную статистику",
     status_code=200,
     responses=error_responses(401, 403, 409, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -148,12 +181,16 @@ async def zone_workload(
 async def refresh_materialized_views(
     actor: DispatcherActor, service: AnalyticsServiceDep
 ) -> RefreshResult:
-    """Refresh the daily zone materialized view in a standalone transaction."""
+    """Доступ — DISPATCHER.
+
+    Параллельное обновление вернёт 409.
+    """
     return await service.refresh_materialized_views(actor)
 
 
 @router.get(
     "/courier-performance/lifetime",
+    summary="Итоги за всё время",
     responses=error_responses(401, 403, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
 )
@@ -162,5 +199,8 @@ async def lifetime_performance(
     query: Annotated[PageQuery, Query()],
     service: AnalyticsServiceDep,
 ) -> Page[CourierPerformanceRow]:
-    """Read lifetime courier metrics from the standard PostgreSQL view."""
+    """Доступ — DISPATCHER.
+
+    Обычное представление учитывает новые результаты сразу.
+    """
     return await service.get_lifetime_performance(actor, query)
