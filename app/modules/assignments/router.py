@@ -23,6 +23,7 @@ courier_router = APIRouter(prefix="/deliveries", tags=["Deliveries"])
 
 @dispatch_router.post(
     "/orders/{id}/assign",
+    summary="Назначить курьера",
     status_code=201,
     responses=error_responses(400, 401, 403, 404, 409, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -30,12 +31,16 @@ courier_router = APIRouter(prefix="/deliveries", tags=["Deliveries"])
 async def assign_courier(
     actor: DispatcherActor, id: EntityId, payload: AssignCourier, service: AssignmentServiceDep
 ) -> AssignmentRead:
-    """Reserve the selected courier for the order."""
+    """Доступ — DISPATCHER.
+
+    Выберите user_id из GET /couriers/available. Сохраните id назначения.
+    """
     return await service.assign_courier(actor, id, payload.courier_id)
 
 
 @dispatch_router.post(
     "/orders/{id}/unassign",
+    summary="Снять назначение",
     status_code=200,
     responses=error_responses(401, 403, 404, 409, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -43,12 +48,16 @@ async def assign_courier(
 async def unassign_courier(
     actor: DispatcherActor, id: EntityId, payload: UnassignCourier, service: AssignmentServiceDep
 ) -> AssignmentRead:
-    """Close the selected assignment before pickup."""
+    """Доступ — DISPATCHER.
+
+    Нужен expected_assignment_id текущего назначения. После забора операция закрыта.
+    """
     return await service.unassign_courier(actor, id, payload.expected_assignment_id)
 
 
 @dispatch_router.post(
     "/orders/{id}/reassign",
+    summary="Переназначить заказ",
     status_code=201,
     responses=error_responses(400, 401, 403, 404, 409, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -56,7 +65,10 @@ async def unassign_courier(
 async def reassign_courier(
     actor: DispatcherActor, id: EntityId, payload: ReassignCourier, service: AssignmentServiceDep
 ) -> AssignmentRead:
-    """Replace the selected active assignment before pickup."""
+    """Доступ — DISPATCHER.
+
+    Передайте ID текущего назначения и другого курьера. Ошибка сохраняет прежний резерв.
+    """
     return await service.reassign_courier(
         actor, id, payload.expected_assignment_id, payload.courier_id
     )
@@ -64,6 +76,7 @@ async def reassign_courier(
 
 @dispatch_router.get(
     "/orders/{id}/assignment",
+    summary="Текущее назначение",
     status_code=200,
     responses=error_responses(401, 403, 404, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -71,12 +84,16 @@ async def reassign_courier(
 async def active_assignment(
     actor: DispatcherActor, id: EntityId, service: AssignmentServiceDep
 ) -> AssignmentRead:
-    """Read the order's active assignment."""
+    """Доступ — DISPATCHER.
+
+    Возвращает ID для снятия или переназначения.
+    """
     return await service.get_active_assignment(actor, id)
 
 
 @dispatch_router.get(
     "/orders/{id}/assignments",
+    summary="История назначений",
     status_code=200,
     responses=error_responses(401, 403, 404, 503),
     openapi_extra={"x-roles": ["DISPATCHER"]},
@@ -87,12 +104,16 @@ async def assignment_history(
     query: Annotated[AssignmentQuery, Query()],
     service: AssignmentServiceDep,
 ) -> Page[AssignmentRead]:
-    """Read the order's assignment history."""
+    """Доступ — DISPATCHER.
+
+    Показывает также закрытые назначения и причины закрытия.
+    """
     return await service.get_assignment_history(actor, id, query)
 
 
 @courier_router.get(
     "/assignments",
+    summary="Мои назначения",
     status_code=200,
     responses=error_responses(401, 403, 503),
     openapi_extra={"x-roles": ["COURIER"]},
@@ -100,5 +121,8 @@ async def assignment_history(
 async def courier_assignments(
     actor: CourierActor, query: Annotated[AssignmentQuery, Query()], service: AssignmentServiceDep
 ) -> Page[AssignmentRead]:
-    """Read assignments belonging to the acting courier."""
+    """Доступ — COURIER.
+
+    Для текущей работы задайте active_only=true.
+    """
     return await service.get_courier_assignments(actor, query)
