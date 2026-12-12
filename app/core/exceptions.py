@@ -1,51 +1,51 @@
-"""Domain exception contracts and HTTP error response schema."""
+"""Исключения приложения и схемы HTTP-ошибок."""
 
 from pydantic import BaseModel
 
 
 class DomainError(Exception):
-    """Describe a domain or persistence failure suitable for API translation."""
+    """Ошибка приложения, которую можно преобразовать в ответ API."""
 
 
 class ResourceNotFound(DomainError):
-    """Indicate that the requested resource is absent or hidden by ownership rules."""
+    """Ресурс отсутствует или недоступен текущему пользователю."""
 
 
 class AuthenticationError(DomainError):
-    """Indicate invalid credentials or invalid authentication claims."""
+    """Недействительные учётные данные или поля токена."""
 
 
 class AccessDenied(DomainError):
-    """Indicate that the actor lacks the required application role."""
+    """У пользователя нет требуемой роли."""
 
 
 class BusinessRuleViolation(DomainError):
-    """Indicate an invalid business input such as weight or missing return confirmation."""
+    """Входные данные нарушают бизнес-правило."""
 
 
 class StateConflict(DomainError):
-    """Indicate a conflicting resource state or uniqueness violation."""
+    """Конфликт состояния ресурса или нарушение уникальности."""
 
 
 class DatabaseUnavailable(DomainError):
-    """Indicate transient infrastructure failure or an exhausted transaction retry."""
+    """Временный сбой инфраструктуры или исчерпание попыток транзакции."""
 
 
 class ErrorDetail(BaseModel):
-    """Carry a stable machine code and a human-readable error message."""
+    """Код ошибки для клиента API и сообщение для пользователя."""
 
     code: str
     message: str
 
 
 class ErrorResponse(BaseModel):
-    """Expose a structured error through the FastAPI detail field."""
+    """Структурированная ошибка в поле detail ответа FastAPI."""
 
     detail: ErrorDetail
 
 
 def require_found[T](value: T | None, message: str = "Resource not found") -> T:
-    """Unwrap an optional entity or raise its public not-found error."""
+    """Возвращает найденную сущность или вызывает исключение ResourceNotFound."""
     if value is None:
         raise ResourceNotFound(message)
     return value

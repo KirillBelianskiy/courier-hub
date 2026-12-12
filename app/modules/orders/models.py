@@ -1,4 +1,4 @@
-"""Delivery orders, parcel composition and order status history."""
+"""Модели заказов, посылок и событий истории."""
 
 from datetime import datetime
 from decimal import Decimal
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
 
 class DeliveryOrder(Base):
-    """Store the customer request, its fixed route and the current status."""
+    """Заказ клиента с зафиксированным маршрутом и текущим статусом."""
 
     __tablename__ = "delivery_orders"
     __table_args__ = (
@@ -94,7 +94,7 @@ class DeliveryOrder(Base):
 
 
 class Parcel(Base):
-    """Describe a numbered package within an order."""
+    """Посылка с порядковым номером внутри заказа."""
 
     __tablename__ = "parcels"
     __table_args__ = (
@@ -117,7 +117,7 @@ class Parcel(Base):
 
 
 class OrderStatusHistory(Base):
-    """Record the initial state and each subsequent order status change."""
+    """Начальный статус заказа или событие его изменения."""
 
     __tablename__ = "order_status_history"
     __table_args__ = (

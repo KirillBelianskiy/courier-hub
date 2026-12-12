@@ -1,4 +1,4 @@
-"""Declarative metadata for the courier PostgreSQL schema."""
+"""Декларативные метаданные схемы courier в PostgreSQL."""
 
 from sqlalchemy import Enum, MetaData
 from sqlalchemy.orm import DeclarativeBase
@@ -15,7 +15,7 @@ DB_SCHEMA = "courier"
 
 
 class Base(DeclarativeBase):
-    """Register the schema, constraint names and shared PostgreSQL enums."""
+    """Базовый класс моделей с настройками схемы, ограничений и перечислений."""
 
     metadata = MetaData(
         schema=DB_SCHEMA,

@@ -1,4 +1,4 @@
-"""Authentication, role and ownership checks."""
+"""Проверки входа, ролей и доступа к ресурсам."""
 
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
@@ -19,7 +19,7 @@ from tests.sample import assign_order, login, new_order
 
 
 def test_customer_cannot_dispatch() -> None:
-    """Refuse a role that the dispatch operation does not allow."""
+    """Проверяет запрет назначения курьера для неподходящей роли."""
     with pytest.raises(AccessDenied):
         ensure_role(Actor(101, UserRole.CUSTOMER), UserRole.DISPATCHER)
 
@@ -28,7 +28,7 @@ def test_customer_cannot_dispatch() -> None:
 async def test_inactive_account_is_rejected(
     api_client: AsyncClient, operators: dict[str, int]
 ) -> None:
-    """Reject an existing access token after the account is deactivated."""
+    """Проверяет отклонение токена после деактивации учётной записи."""
     customer = await login(api_client, "customer")
     dispatcher = await login(api_client, "dispatcher")
     response = await api_client.post("/users/101/deactivate", headers=dispatcher)
@@ -42,7 +42,7 @@ async def test_inactive_account_is_rejected(
 async def test_customer_cannot_read_another_order(
     api_client: AsyncClient, operators: dict[str, int]
 ) -> None:
-    """Hide orders and their histories from a different customer."""
+    """Проверяет, что чужой клиент не видит заказ и его историю."""
     order_id = await new_order(api_client)
     headers = await login(api_client, "other")
     for suffix in ("", "/history", "/result"):
@@ -55,7 +55,7 @@ async def test_customer_cannot_read_another_order(
 async def test_courier_cannot_complete_another_assignment(
     api_client: AsyncClient, operators: dict[str, int]
 ) -> None:
-    """Prevent another courier from modifying an assigned order."""
+    """Проверяет запрет завершения чужого назначения."""
     order_id = await new_order(api_client)
     await assign_order(api_client, order_id)
     headers = await login(api_client, "replacement")
@@ -64,7 +64,7 @@ async def test_courier_cannot_complete_another_assignment(
 
 
 def test_jwt_round_trip_and_expiry() -> None:
-    """Verify a genuine token and reject an expired signed token."""
+    """Проверяет действительный JWT и отклонение подписанного токена с истекшим сроком."""
     secret = token_urlsafe(48)
     session = AsyncSession()
     settings = Settings(jwt_secret=SecretStr(secret))
@@ -104,7 +104,7 @@ def test_jwt_round_trip_and_expiry() -> None:
     ],
 )
 def test_signed_invalid_claims(key: str, value: object) -> None:
-    """Reject malformed signed claims before any database lookup."""
+    """Проверяет отклонение некорректных полей подписанного JWT до чтения базы."""
     secret = token_urlsafe(48)
     session = AsyncSession()
     service = AuthService(session, UserRepository(session), Settings(jwt_secret=SecretStr(secret)))
@@ -121,7 +121,7 @@ def test_signed_invalid_claims(key: str, value: object) -> None:
 async def test_ownership_and_busy_account_guards(
     api_client: AsyncClient, operators: dict[str, int]
 ) -> None:
-    """Deny cross-customer mutations and deactivation of a working courier."""
+    """Проверяет запрет изменения чужих данных и деактивации занятого курьера."""
     order_id = await new_order(api_client)
     other = await login(api_client, "other")
     assert (await api_client.get("/addresses/101", headers=other)).status_code == 404
@@ -139,7 +139,7 @@ async def test_ownership_and_busy_account_guards(
 async def test_protected_routes_reject_missing_and_disallowed_actors(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Check actual HTTP guards against Swagger before body parsing or database access."""
+    """Сверяет фактические проверки доступа со Swagger без подключения к базе."""
     import re
 
     from httpx import ASGITransport

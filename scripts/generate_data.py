@@ -1,4 +1,4 @@
-"""Declare reproducible, in-memory dataset generation contracts."""
+"""Воспроизводимая генерация наборов данных в памяти."""
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -23,14 +23,14 @@ from app.modules.zones.models import ServiceZone
 
 
 class DatasetScale(StrEnum):
-    """Select the functional or performance dataset."""
+    """Тип набора для демонстрации или нагрузочных измерений."""
 
     STANDARD = "standard"
     LOAD = "load"
 
 
 class GenerationPlan(BaseModel):
-    """Specify repeatable counts, randomness and a fixed reference clock."""
+    """Минимальный объём, начальное значение генератора и опорное время."""
 
     scale: DatasetScale
     seed: int
@@ -41,7 +41,7 @@ class GenerationPlan(BaseModel):
 
 @dataclass(slots=True)
 class GeneratedDataset:
-    """Hold detached records with synthetic identities for deterministic linkage."""
+    """Синтетические записи со стабильными идентификаторами для связывания."""
 
     users: list[User]
     zones: list[ServiceZone]
@@ -57,7 +57,7 @@ class GeneratedDataset:
 
 @dataclass(frozen=True, slots=True)
 class ValidationIssue:
-    """Describe a preflight validation failure tied to a record or dataset invariant."""
+    """Ошибка предварительной проверки записи или инварианта набора."""
 
     entity: str
     synthetic_id: int | None
@@ -65,7 +65,7 @@ class ValidationIssue:
 
 
 def generate_users(rng: Random, *, count: int, reference_at: datetime) -> list[User]:
-    """Generate customer, courier and dispatcher accounts with reproducible identities."""
+    """Создаёт клиентов, курьеров и диспетчера со стабильными идентификаторами."""
     courier_count = min(300, max(8, count // 10))
     users = [
         User(
@@ -100,7 +100,7 @@ def generate_users(rng: Random, *, count: int, reference_at: datetime) -> list[U
 def generate_couriers(
     rng: Random, users: list[User], zones: list[ServiceZone]
 ) -> tuple[list[CourierProfile], list[CourierZone]]:
-    """Generate courier profiles with valid zone coverage and availability."""
+    """Формирует профили курьеров с доступностью и зонами обслуживания."""
     profiles = [
         CourierProfile(user_id=user.id, is_available=True)
         for user in users
@@ -116,7 +116,7 @@ def generate_couriers(
 def generate_addresses(
     rng: Random, users: list[User], zones: list[ServiceZone], *, count: int, reference_at: datetime
 ) -> list[Address]:
-    """Generate owned address revisions with active and archived examples."""
+    """Создаёт актуальные и архивные версии адресов клиентов."""
     customers = [user for user in users if user.role == UserRole.CUSTOMER]
     streets = ("Центральная", "Парковая", "Лесная", "Садовая", "Набережная")
     return [
@@ -147,7 +147,7 @@ def generate_orders(
     count: int,
     reference_at: datetime,
 ) -> list[DeliveryOrder]:
-    """Plan realistic order states and deadlines while retaining owned address references."""
+    """Подбирает статусы и сроки заказов с привязкой к адресам клиентов."""
     owned: dict[int, list[Address]] = defaultdict(list)
     active = [address for address in addresses if address.archived_at is None]
     for address in active:
@@ -186,7 +186,7 @@ def generate_orders(
 def generate_parcels(
     rng: Random, orders: list[DeliveryOrder], service_levels: list[ServiceLevel]
 ) -> list[Parcel]:
-    """Produce parcel composition that stays within each selected weight limit."""
+    """Формирует посылки с учётом ограничения веса тарифа."""
     levels = {item.id: item for item in service_levels}
     parcels: list[Parcel] = []
     for order in orders:
@@ -213,7 +213,7 @@ def generate_assignments(
     couriers: list[CourierProfile],
     memberships: list[CourierZone],
 ) -> list[CourierAssignment]:
-    """Plan valid assignments, reassignment histories and active work."""
+    """Формирует назначения, историю замен и текущую работу курьеров."""
     zone_by_address = {a.id: a.zone_id for a in addresses}
     members: dict[int, set[int]] = defaultdict(set)
     for membership in memberships:
@@ -302,7 +302,7 @@ def generate_assignments(
 def generate_delivery_attempts(
     rng: Random, orders: list[DeliveryOrder], assignments: list[CourierAssignment]
 ) -> list[DeliveryAttempt]:
-    """Plan terminal outcomes and attribute each one to the actual courier assignment."""
+    """Формирует результаты доставок с привязкой к фактическому назначению."""
     by_order = {o.id: o for o in orders}
     rows: list[DeliveryAttempt] = []
     for assignment in assignments:
@@ -325,7 +325,7 @@ def generate_delivery_attempts(
 
 
 def generate_dataset(plan: GenerationPlan) -> GeneratedDataset:
-    """Build the chosen dataset from the declared seed, reference time and row target."""
+    """Создаёт набор по заданному начальному значению генератора, времени и объёму."""
     rng = Random(plan.seed)
     target = target_rows(plan)
     users = generate_users(rng, count=max(24, target // 40), reference_at=plan.reference_at)
@@ -378,7 +378,7 @@ def generate_dataset(plan: GenerationPlan) -> GeneratedDataset:
 def validate_generated_data(
     dataset: GeneratedDataset, plan: GenerationPlan
 ) -> list[ValidationIssue]:
-    """Validate references, row targets, chronology and business scenarios before loading."""
+    """Проверяет связи, объём, хронологию и сценарии до загрузки."""
     issues: list[ValidationIssue] = []
 
     def add(entity: str, identifier: int | None, why: str) -> None:
@@ -494,12 +494,12 @@ def validate_generated_data(
 
 
 def target_rows(plan: GenerationPlan) -> int:
-    """Choose the configured minimum for the selected dataset."""
+    """Возвращает настроенный минимум строк выбранного набора."""
     return plan.standard_rows if plan.scale == DatasetScale.STANDARD else plan.load_rows
 
 
 def dataset_row_count(dataset: GeneratedDataset) -> int:
-    """Count operational records, excluding history and audit."""
+    """Подсчитывает операционные записи без истории и аудита."""
     return sum(
         len(rows)
         for rows in (
@@ -518,7 +518,7 @@ def dataset_row_count(dataset: GeneratedDataset) -> int:
 
 
 def enable_demo_login(dataset: GeneratedDataset, password: SecretStr) -> None:
-    """Enable the documented four demo accounts using a caller-supplied password."""
+    """Настраивает вход для четырёх демонстрационных аккаунтов с указанным паролем."""
     hashed = PASSWORD_HASH.hash(password.get_secret_value())
     for user in dataset.users:
         if user.email in {

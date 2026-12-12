@@ -1,4 +1,4 @@
-"""JWT bearer declaration for Swagger and typed authorization claims."""
+"""Схема Bearer для Swagger и типы данных авторизации."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -19,7 +19,7 @@ JWT_ALGORITHM = "HS256"
 
 @dataclass(frozen=True, slots=True)
 class Actor:
-    """Represent the account and role resolved for the current request."""
+    """Учётная запись и роль пользователя текущего запроса."""
 
     user_id: int
     role: UserRole
@@ -27,7 +27,7 @@ class Actor:
 
 @dataclass(frozen=True, slots=True)
 class AccessClaims:
-    """Represent verified JWT claims before account lookup."""
+    """Поля проверенного JWT до поиска учётной записи."""
 
     user_id: int
     role: UserRole
@@ -36,7 +36,7 @@ class AccessClaims:
 
 
 def ensure_role(actor: Actor, *roles: UserRole) -> Actor:
-    """Require one of the operation's allowed roles."""
+    """Проверяет, что роль пользователя разрешена для операции."""
     if actor.role not in roles:
         raise AccessDenied("This role cannot perform the operation")
     return actor

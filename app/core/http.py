@@ -1,4 +1,4 @@
-"""Structured HTTP responses for domain and database errors."""
+"""Обработчики ошибок приложения и базы данных."""
 
 import logging
 from typing import Any
@@ -55,7 +55,7 @@ SQL_ERRORS = {
 
 
 def error_responses(*codes: int) -> dict[int | str, dict[str, Any]]:
-    """Declare structured errors while leaving FastAPI's input error schema intact."""
+    """Описывает ошибки API, сохраняя стандартную схему ошибок валидации FastAPI."""
     responses: dict[int | str, dict[str, Any]] = {
         code: {"model": ErrorResponse, "description": ERROR_DESCRIPTIONS[code]} for code in codes
     }
@@ -70,20 +70,20 @@ def error_responses(*codes: int) -> dict[int | str, dict[str, Any]]:
 
 
 def error_response(status: int, code: str, message: str) -> JSONResponse:
-    """Serialize the public error body and required bearer challenge."""
+    """Формирует публичный ответ и при необходимости добавляет WWW-Authenticate."""
     body = ErrorResponse(detail=ErrorDetail(code=code, message=message))
     headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
     return JSONResponse(status_code=status, content=body.model_dump(mode="json"), headers=headers)
 
 
 async def handle_domain_error(request: Request, exc: Exception) -> JSONResponse:
-    """Map an expected domain failure to the public HTTP contract."""
+    """Преобразует ожидаемую ошибку приложения в HTTP-ответ."""
     status, code = DOMAIN_ERRORS.get(type(exc), (500, "internal_error"))
     return error_response(status, code, str(exc) if status < 500 else ERROR_DESCRIPTIONS[status])
 
 
 async def handle_database_error(request: Request, exc: Exception) -> JSONResponse:
-    """Translate database failures by SQLSTATE without exposing SQL or row values."""
+    """Преобразует ошибки по SQLSTATE без раскрытия SQL и значений строк."""
     sqlstate = getattr(exc.orig, "sqlstate", None) if isinstance(exc, DBAPIError) else None
     if sqlstate in SQL_ERRORS:
         status, code = SQL_ERRORS[sqlstate]
@@ -101,13 +101,13 @@ async def handle_database_error(request: Request, exc: Exception) -> JSONRespons
 
 
 async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
-    """Return a stable public response for an unexpected application failure."""
+    """Возвращает стандартный ответ при неожиданном сбое приложения."""
     logger.error("Unhandled %s on %s", type(exc).__name__, request.url.path)
     return error_response(500, "internal_error", ERROR_DESCRIPTIONS[500])
 
 
 async def handle_invalid_request(request: Request, exc: Exception) -> JSONResponse:
-    """Return field errors without echoing raw values, including credentials."""
+    """Возвращает ошибки полей без исходных значений и учётных данных."""
     if not isinstance(exc, RequestValidationError):
         return await handle_unexpected_error(request, exc)
     detail = [

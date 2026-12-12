@@ -1,4 +1,4 @@
-"""Coordinate couriers."""
+"""Управление профилями и доступностью курьеров."""
 
 from dataclasses import dataclass
 
@@ -25,7 +25,7 @@ from app.modules.zones.repository import ZoneRepository
 
 @dataclass(slots=True)
 class CourierService:
-    """Coordinate couriers."""
+    """Сервис управления курьерами и их зонами."""
 
     session: AsyncSession
     couriers: CourierRepository
@@ -34,7 +34,7 @@ class CourierService:
     auth: AuthService
 
     async def create_courier(self, actor: Actor, payload: CourierCreate) -> CourierRead:
-        """Create the courier account, profile and initial memberships atomically."""
+        """Создаёт учётную запись, профиль и связи с зонами в одной транзакции."""
         ensure_role(actor, UserRole.DISPATCHER)
         password_hash = await run_in_threadpool(self.auth.hash_password, payload.password)
         async with self.session.begin():
@@ -55,21 +55,21 @@ class CourierService:
             return await self.get_courier(actor, user.id)
 
     async def get_courier(self, actor: Actor, courier_id: int) -> CourierRead:
-        """Read the courier account, profile and zones for a dispatcher."""
+        """Возвращает диспетчеру учётную запись, профиль и зоны курьера."""
         ensure_role(actor, UserRole.DISPATCHER)
         return CourierRead.model_validate(
             require_found(await self.couriers.get(courier_id, with_details=True))
         )
 
     async def get_couriers(self, actor: Actor, query: CourierQuery) -> Page[CourierRead]:
-        """Page through dispatcher-visible courier profiles."""
+        """Возвращает диспетчеру страницу профилей курьеров."""
         ensure_role(actor, UserRole.DISPATCHER)
         return project_page(await self.couriers.list_page(query), CourierRead, query)
 
     async def update_courier(
         self, actor: Actor, courier_id: int, payload: CourierUpdate
     ) -> CourierRead:
-        """Update the courier account profile or raise ResourceNotFound."""
+        """Обновляет имя курьера или вызывает ResourceNotFound."""
         ensure_role(actor, UserRole.DISPATCHER)
         async with self.session.begin():
             require_found(await self.couriers.get(courier_id, for_update=True))
@@ -80,7 +80,7 @@ class CourierService:
     async def set_availability(
         self, actor: Actor, courier_id: int, *, is_available: bool
     ) -> CourierRead:
-        """Change eligibility for new work while an existing assignment may continue."""
+        """Меняет готовность курьера к новым назначениям, сохраняя текущую работу."""
         ensure_role(actor, UserRole.DISPATCHER)
         async with self.session.begin():
             courier = require_found(await self.couriers.get(courier_id, for_update=True))
@@ -88,7 +88,7 @@ class CourierService:
             return await self.get_courier(actor, courier_id)
 
     async def assign_zone(self, actor: Actor, courier_id: int, zone_id: int) -> CourierRead:
-        """Add an active zone to the courier under the profile lock."""
+        """Добавляет курьеру активную зону под блокировкой профиля."""
         ensure_role(actor, UserRole.DISPATCHER)
         async with self.session.begin():
             require_found(await self.couriers.get(courier_id, for_update=True))
@@ -99,7 +99,7 @@ class CourierService:
             return await self.get_courier(actor, courier_id)
 
     async def remove_zone(self, actor: Actor, courier_id: int, zone_id: int) -> None:
-        """Remove zone coverage while preserving membership required by active work."""
+        """Удаляет зону курьера, если она не нужна для активного назначения."""
         ensure_role(actor, UserRole.DISPATCHER)
         async with self.session.begin():
             require_found(await self.couriers.get(courier_id, for_update=True))
@@ -109,6 +109,6 @@ class CourierService:
     async def get_available_couriers(
         self, actor: Actor, query: AvailableCourierQuery
     ) -> Page[CourierRead]:
-        """List eligible couriers and report ResourceNotFound for an unknown order filter."""
+        """Возвращает подходящих курьеров или вызывает ResourceNotFound для неизвестного заказа."""
         ensure_role(actor, UserRole.DISPATCHER)
         return project_page(await self.couriers.list_available(query), CourierRead, query)

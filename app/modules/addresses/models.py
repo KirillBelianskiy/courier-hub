@@ -1,4 +1,4 @@
-"""Address book entries with stable location fields."""
+"""Модель версий адресов с неизменяемыми реквизитами."""
 
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 
 class Address(Base):
-    """Store an address revision owned by a customer."""
+    """Версия адреса, принадлежащая клиенту."""
 
     __tablename__ = "addresses"
     __table_args__ = (

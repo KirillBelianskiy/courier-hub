@@ -1,4 +1,4 @@
-"""Order composition, lifecycle history and collection DTOs."""
+"""Схемы состава заказа, истории и списков."""
 
 from typing import Annotated, Literal
 
@@ -11,7 +11,7 @@ from app.modules.addresses.schemas import AddressRead
 
 
 class ParcelWrite(RequestModel):
-    """Describe one parcel in ordered request composition."""
+    """Данные одной посылки в составе заказа."""
 
     description: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=250)
@@ -20,7 +20,7 @@ class ParcelWrite(RequestModel):
 
 
 class ParcelRead(ReadModel):
-    """Expose a persisted parcel and its position within its order."""
+    """Сохранённая посылка и её позиция в заказе."""
 
     id: EntityId
     position: int
@@ -29,14 +29,14 @@ class ParcelRead(ReadModel):
 
 
 class OrderUpdate(RequestModel):
-    """Replace the service level and complete parcel list of an unassigned new order."""
+    """Новый тариф и полный состав заказа до его первого назначения."""
 
     service_level_id: EntityId
     parcels: Annotated[list[ParcelWrite], Field(min_length=1)]
 
 
 class OrderCreate(OrderUpdate):
-    """Create an order with its full parcel list and two owned address revisions."""
+    """Данные нового заказа с посылками и двумя версиями адресов клиента."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -63,7 +63,7 @@ class OrderCreate(OrderUpdate):
 
 
 class OrderSummary(ReadModel):
-    """Expose the lifecycle state and key references of an order."""
+    """Текущий статус и основные реквизиты заказа."""
 
     id: EntityId
     customer_id: EntityId = Field(
@@ -78,7 +78,7 @@ class OrderSummary(ReadModel):
 
 
 class OrderRead(OrderSummary):
-    """Expose order details including historical address revisions and parcel composition."""
+    """Карточка заказа с историческими адресами и составом посылок."""
 
     recipient_name: Name
     recipient_phone: str
@@ -88,7 +88,7 @@ class OrderRead(OrderSummary):
 
 
 class OrderStatusRead(ReadModel):
-    """Expose a single recorded order status change."""
+    """Одно событие изменения статуса заказа."""
 
     id: EntityId
     order_id: EntityId
@@ -99,7 +99,7 @@ class OrderStatusRead(ReadModel):
 
 
 class OrderQuery(PageQuery):
-    """Filter orders visible to an actor by status, zone or service level."""
+    """Фильтры доступных заказов по статусу, зоне и тарифу."""
 
     status: OrderStatus | None = None
     destination_zone_id: EntityId | None = None

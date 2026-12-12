@@ -1,4 +1,4 @@
-"""Provision the first dispatcher in an initialized Courier Hub database."""
+"""Создание первого диспетчера в настроенной базе Courier Hub."""
 
 import argparse
 import asyncio
@@ -16,7 +16,7 @@ from app.modules.users.models import User
 
 
 async def create_dispatcher(email: str, name: str, password: str) -> int:
-    """Insert one dispatcher without altering any existing account."""
+    """Добавляет диспетчера, сохраняя существующие учётные записи."""
     Base.registry.configure()
     hashed = await asyncio.to_thread(PASSWORD_HASH.hash, password)
     engine = create_async_engine(get_settings().database_url(migration=True))
@@ -36,7 +36,7 @@ async def create_dispatcher(email: str, name: str, password: str) -> int:
 
 
 def main() -> None:
-    """Read the administrator's password interactively and print the account ID."""
+    """Запрашивает пароль интерактивно и выводит идентификатор учётной записи."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--email", required=True)
     parser.add_argument("--name", required=True)

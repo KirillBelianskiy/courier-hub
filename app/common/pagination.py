@@ -1,4 +1,4 @@
-"""Collection pagination and stable sorting contracts."""
+"""Пагинация и стабильная сортировка списков."""
 
 from dataclasses import dataclass
 from typing import Annotated
@@ -10,7 +10,7 @@ from app.common.schemas import RequestModel
 
 
 class PageQuery(RequestModel):
-    """Limit collection responses and allow an explicit sort direction."""
+    """Параметры размера страницы и направления сортировки."""
 
     limit: Annotated[int, Field(ge=1, le=100, description="Размер страницы")] = 25
     offset: Annotated[
@@ -22,7 +22,7 @@ class PageQuery(RequestModel):
 
 
 class Page[T](BaseModel):
-    """Return one page and the total size of the filtered collection."""
+    """Страница результатов и общее количество записей после фильтрации."""
 
     items: list[T]
     total: int
@@ -32,7 +32,7 @@ class Page[T](BaseModel):
 
 @dataclass(slots=True)
 class RepositoryPage[T]:
-    """Carry filtered ORM records and their total before API projection."""
+    """Страница записей ORM и их общее количество до преобразования в ответ API."""
 
     items: list[T]
     total: int
@@ -41,7 +41,7 @@ class RepositoryPage[T]:
 def project_page[T: BaseModel, M](
     page: RepositoryPage[M], model: type[T], query: PageQuery
 ) -> Page[T]:
-    """Project one page of loaded ORM rows into public response models."""
+    """Преобразует страницу записей ORM в модели ответа API."""
     return Page(
         items=[model.model_validate(item) for item in page.items],
         total=page.total,

@@ -1,4 +1,4 @@
-"""Declare actor and RBAC dependencies for protected operations."""
+"""Зависимости FastAPI для аутентификации и проверки ролей."""
 
 from typing import Annotated
 
@@ -19,7 +19,7 @@ BearerCredentials = Annotated[HTTPAuthorizationCredentials | None, Security(bear
 async def get_current_actor(
     request: Request, credentials: BearerCredentials, settings: SettingsDep
 ) -> Actor:
-    """Resolve a verified JWT to an active account or raise AuthenticationError."""
+    """Проверяет токен и находит активную учётную запись."""
     if credentials is None:
         raise AuthenticationError("A bearer token is required")
     factory: async_sessionmaker[AsyncSession] | None = getattr(
@@ -40,22 +40,22 @@ CurrentActor = Annotated[Actor, Depends(get_current_actor)]
 
 
 async def require_customer(actor: CurrentActor) -> Actor:
-    """Require a customer account or raise AccessDenied."""
+    """Требует роль клиента."""
     return ensure_role(actor, UserRole.CUSTOMER)
 
 
 async def require_courier(actor: CurrentActor) -> Actor:
-    """Require a courier account or raise AccessDenied."""
+    """Требует роль курьера."""
     return ensure_role(actor, UserRole.COURIER)
 
 
 async def require_dispatcher(actor: CurrentActor) -> Actor:
-    """Require a dispatcher account or raise AccessDenied."""
+    """Требует роль диспетчера."""
     return ensure_role(actor, UserRole.DISPATCHER)
 
 
 async def require_customer_or_dispatcher(actor: CurrentActor) -> Actor:
-    """Require a customer or dispatcher account or raise AccessDenied."""
+    """Требует роль клиента или диспетчера."""
     return ensure_role(actor, UserRole.CUSTOMER, UserRole.DISPATCHER)
 
 

@@ -1,4 +1,4 @@
-"""Exercise data-preserving upgrades and app-role permissions."""
+"""Проверки сохранения данных при миграции и прав прикладной роли."""
 
 import pytest
 from sqlalchemy import text
@@ -12,7 +12,7 @@ pytestmark = pytest.mark.asyncio
 
 
 async def test_address_migration_preserves_existing_rows(test_database: DatabaseFixture) -> None:
-    """Upgrade an existing address, check its data, then verify reversible DDL."""
+    """Обновляет схему с существующим адресом и проверяет сохранение данных при откате."""
     await test_database.migrate("upgrade", "0001_initial_schema")
     owner = create_async_engine(test_database.owner, poolclass=NullPool)
     try:
@@ -51,7 +51,7 @@ async def test_address_migration_preserves_existing_rows(test_database: Database
 async def test_application_role_cannot_write_audit_or_create_tables(
     db_engine: AsyncEngine, test_database: DatabaseFixture
 ) -> None:
-    """Permit report reads while denying DDL, auditing changes and arbitrary status updates."""
+    """Проверяет чтение отчётов и запрет DDL, изменения аудита и прямой смены статуса."""
     runtime = create_async_engine(test_database.runtime, poolclass=NullPool)
     try:
         async with runtime.connect() as conn:

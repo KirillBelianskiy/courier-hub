@@ -1,4 +1,4 @@
-"""Persist and read couriers."""
+"""Запросы к профилям и зонам курьеров."""
 
 from dataclasses import dataclass
 
@@ -20,12 +20,12 @@ from app.modules.users.models import User
 
 @dataclass(slots=True)
 class CourierRepository:
-    """Persist and read couriers."""
+    """Репозиторий профилей курьеров."""
 
     session: AsyncSession
 
     async def create(self, user_id: int, *, is_available: bool = True) -> CourierProfile:
-        """Stage a courier profile for an existing courier account."""
+        """Создаёт профиль для существующей учётной записи курьера."""
         courier = CourierProfile(user_id=user_id, is_available=is_available)
         self.session.add(courier)
         await self.session.flush()
@@ -34,7 +34,7 @@ class CourierRepository:
     async def get(
         self, courier_id: int, *, with_details: bool = False, for_update: bool = False
     ) -> CourierProfile | None:
-        """Fetch a profile with optional account and zone loading or a profile row lock."""
+        """Читает профиль с возможностью загрузки связей или блокировки строки."""
         stmt = select(CourierProfile).where(CourierProfile.user_id == courier_id)
         if with_details:
             stmt = stmt.options(
@@ -46,7 +46,7 @@ class CourierRepository:
         return (await self.session.scalars(stmt)).one_or_none()
 
     async def list_page(self, query: CourierQuery) -> RepositoryPage[CourierProfile]:
-        """Load and page courier profiles and their accounts and zones."""
+        """Возвращает страницу профилей вместе с учётными записями и зонами."""
         stmt = (
             select(CourierProfile)
             .join(User)
@@ -64,12 +64,12 @@ class CourierRepository:
     async def set_availability(
         self, courier: CourierProfile, *, is_available: bool
     ) -> CourierProfile:
-        """Stage the preference for accepting new assignments."""
+        """Записывает готовность курьера принимать новые назначения."""
         courier.is_available = is_available
         return courier
 
     async def add_zone(self, courier_id: int, zone_id: int) -> CourierZone:
-        """Stage membership in a service zone."""
+        """Добавляет зону обслуживания курьера."""
         stmt = (
             insert(CourierZone)
             .values(courier_id=courier_id, zone_id=zone_id)
@@ -79,7 +79,7 @@ class CourierRepository:
         return require_found(await self.session.get(CourierZone, (courier_id, zone_id)))
 
     async def remove_zone(self, courier_id: int, zone_id: int) -> None:
-        """Delete a courier-zone link while retaining historical assignments."""
+        """Удаляет связь курьера с зоной, сохраняя историю назначений."""
         await self.session.execute(
             delete(CourierZone).where(
                 CourierZone.courier_id == courier_id, CourierZone.zone_id == zone_id
@@ -87,7 +87,7 @@ class CourierRepository:
         )
 
     async def list_available(self, query: AvailableCourierQuery) -> RepositoryPage[CourierProfile]:
-        """List eligible candidates using availability, assignment and optional route filters."""
+        """Возвращает доступных курьеров с учётом занятости и выбранного маршрута."""
         stmt = (
             select(CourierProfile)
             .join(User)
