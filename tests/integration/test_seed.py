@@ -39,3 +39,23 @@ async def test_batch_seed_with_history(db_engine: AsyncEngine) -> None:
         await session.rollback()
         with pytest.raises(DataLoadError, match="must be empty"):
             await seed_database(session, plan, batch_size=60)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("test_database", ["demo"], indirect=True)
+async def test_bad_batch_rolls_back_all_tables(db_engine: AsyncEngine) -> None:
+    """A late unique constraint failure must roll back earlier batches and triggers."""
+    from scripts.bulk_load import bulk_load_data
+    from scripts.generate_data import generate_dataset
+
+    plan = GenerationPlan(
+        scale=DatasetScale.STANDARD, seed=42, reference_at=datetime(2026, 12, 1, tzinfo=UTC)
+    )
+    data = generate_dataset(plan)
+    data.parcels[-1].id = data.parcels[0].id
+    async with async_sessionmaker(db_engine)() as session:
+        with pytest.raises(DataLoadError, match="parcels .*23505"):
+            await bulk_load_data(session, data, batch_size=50)
+    async with db_engine.connect() as conn:
+        for table in ("users", "delivery_orders", "parcels", "audit_log", "order_status_history"):
+            assert await conn.scalar(text(f"SELECT count(*) FROM courier.{table}")) == 0

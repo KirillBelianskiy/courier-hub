@@ -79,3 +79,33 @@ def test_sqlstate_translation() -> None:
     assert SQL_ERRORS["CH409"][0] == 409
     assert SQL_ERRORS["40P01"][0] == 503
     assert SQL_ERRORS["40001"][0] == 503
+
+
+def test_replay_preserves_both_reservation_timelines() -> None:
+    """Each batch is independent and both demo couriers stay free for live use."""
+    from scripts.bulk_load import assignment_batches
+
+    plan = GenerationPlan(
+        scale=DatasetScale.STANDARD, seed=42, reference_at=datetime(2026, 12, 1, tzinfo=UTC)
+    )
+    data = generate_dataset(plan)
+    timeline: dict[tuple[str, int], datetime] = {}
+    seen = set()
+    for batch in assignment_batches(data.assignments, 11):
+        assert (
+            len({r.order_id for r in batch})
+            == len({r.courier_id for r in batch})
+            == len(batch)
+            <= 11
+        )
+        for row in batch:
+            for key in (("order", row.order_id), ("courier", row.courier_id)):
+                assert timeline.get(key, row.assigned_at) <= row.assigned_at
+                timeline[key] = row.ended_at or datetime.max.replace(tzinfo=UTC)
+            seen.add(row.id)
+            assert row.ended_at or row.courier_id not in (2, 3)
+    assert len(seen) == len(data.assignments)
+    data.attempts[0].finished_at = plan.reference_at
+    assert any(
+        issue.entity == "delivery_attempts" for issue in validate_generated_data(data, plan)
+    )
