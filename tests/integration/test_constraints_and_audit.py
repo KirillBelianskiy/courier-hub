@@ -164,8 +164,6 @@ async def test_deadline_cannot_drift_from_sla(
     with pytest.raises(DBAPIError, match="Deadline"):
         async with db_session.begin():
             await db_session.execute(
-                text(
-                    "UPDATE courier.delivery_orders SET due_at=due_at+interval '1h' WHERE id=:o"
-                ),
+                text("UPDATE courier.delivery_orders SET due_at=due_at+interval '1h' WHERE id=:o"),
                 {"o": order},
             )
