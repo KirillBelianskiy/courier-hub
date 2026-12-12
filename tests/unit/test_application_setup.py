@@ -127,3 +127,39 @@ def test_swagger_roles_examples_and_deadline_semantics() -> None:
     for route in ("pending-orders", "active-deliveries", "zone-workload"):
         parameters = schema["paths"][f"/analytics/{route}"]["get"]["parameters"]
         assert "текущие" in next(p["description"] for p in parameters if p["name"] == "as_of")
+
+
+@pytest.mark.asyncio
+async def test_database_disconnect_does_not_expose_driver_text() -> None:
+    """An invalidated connection is a transient error even without a SQLSTATE."""
+    from fastapi import Request
+    from sqlalchemy.exc import DBAPIError
+
+    from app.core.http import handle_database_error
+
+    error = DBAPIError("private query", {}, OSError("private error"), connection_invalidated=True)
+    response = await handle_database_error(Request({"type": "http"}), error)
+    assert response.status_code == 503
+    assert b"database_unavailable" in response.body and b"private" not in response.body
+
+
+@pytest.mark.asyncio
+async def test_validation_does_not_echo_password() -> None:
+    """A validation error for public registration must not reflect the request body."""
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app.db.session import get_session
+
+    async with async_sessionmaker()() as session:
+        app.dependency_overrides[get_session] = lambda: session
+        try:
+            async with AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                response = await client.post(
+                    "/auth/register", json={"password": "private", "role": "DISPATCHER"}
+                )
+        finally:
+            del app.dependency_overrides[get_session]
+    assert response.status_code == 422
+    assert "private" not in response.text and "DISPATCHER" not in response.text
