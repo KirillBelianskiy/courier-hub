@@ -3,13 +3,23 @@
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
-EntityId = Annotated[int, Field(gt=0, le=9_223_372_036_854_775_807)]
+
+def reject_boolean(value: object) -> object:
+    """Keep numeric path and query strings valid without coercing JSON true to 1."""
+    if isinstance(value, bool):
+        raise ValueError("Expected an integer")
+    return value
+
+
+EntityId = Annotated[
+    int, Field(gt=0, le=9_223_372_036_854_775_807), BeforeValidator(reject_boolean)
+]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Code = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 WeightKg = Annotated[Decimal, Field(gt=0, max_digits=9, decimal_places=3, allow_inf_nan=False)]
-SlaMinutes = Annotated[int, Field(ge=1, le=525_600)]
+SlaMinutes = Annotated[int, Field(ge=1, le=525_600), BeforeValidator(reject_boolean)]
 
 
 class RequestModel(BaseModel):
