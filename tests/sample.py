@@ -1,4 +1,4 @@
-"""Test-only control data and operations reused by lifecycle checks."""
+"""Общие контрольные данные и операции для тестов жизненного цикла."""
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -12,7 +12,7 @@ DEMO_PASSWORD = "tests-only-password"
 
 
 def order_payload() -> dict[str, Any]:
-    """Return a fresh valid request for the fixture route."""
+    """Возвращает новый корректный запрос с тестовым маршрутом."""
     return {
         "pickup_address_id": 101,
         "dropoff_address_id": 102,
@@ -27,7 +27,7 @@ def order_payload() -> dict[str, Any]:
 
 
 async def login(client: AsyncClient, account: str) -> dict[str, str]:
-    """Authenticate a fixture account using its known credentials."""
+    """Входит под тестовой учётной записью с известным паролем."""
     response = await client.post(
         "/auth/login",
         json={
@@ -40,7 +40,7 @@ async def login(client: AsyncClient, account: str) -> dict[str, str]:
 
 
 async def new_order(client: AsyncClient, *, account: str = "customer") -> int:
-    """Create an order through the HTTP API."""
+    """Создаёт заказ через HTTP API."""
     response = await client.post(
         "/orders", headers=await login(client, account), json=order_payload()
     )
@@ -49,7 +49,7 @@ async def new_order(client: AsyncClient, *, account: str = "customer") -> int:
 
 
 async def assign_order(client: AsyncClient, order_id: int, courier_id: int = 201) -> int:
-    """Dispatch through the HTTP command and return the assignment ID."""
+    """Назначает курьера через HTTP API и возвращает идентификатор назначения."""
     response = await client.post(
         f"/dispatch/orders/{order_id}/assign",
         headers=await login(client, "dispatcher"),
@@ -67,7 +67,7 @@ async def insert_order(
     dropoff_id: int = 102,
     weight: str = "1.250",
 ) -> int:
-    """Stage a new fixture order and optionally its initial composition."""
+    """Создаёт тестовый заказ и при необходимости добавляет посылку."""
     due_at = due_at or datetime.now(UTC) + timedelta(hours=1)
     result = await session.execute(
         text("""
@@ -101,7 +101,7 @@ async def assignment(
     courier: int = 201,
     dispatcher: int = 301,
 ) -> int:
-    """Call the same database function used by the assignment endpoint."""
+    """Вызывает ту же функцию базы данных, что и маршрут назначения."""
     result = await session.execute(
         text("SELECT courier.assign_courier(:o, :c, :d)"),
         {"o": order_id, "c": courier, "d": dispatcher},

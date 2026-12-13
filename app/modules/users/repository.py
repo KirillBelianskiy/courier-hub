@@ -1,4 +1,4 @@
-"""Persist and read users."""
+"""Запросы и операции над учётными записями."""
 
 from dataclasses import dataclass
 
@@ -15,14 +15,14 @@ from app.modules.users.schemas import UserQuery, UserUpdate
 
 @dataclass(slots=True)
 class UserRepository:
-    """Persist and read users."""
+    """Репозиторий пользователей."""
 
     session: AsyncSession
 
     async def create(
         self, *, email: str, full_name: str, password_hash: str, role: UserRole
     ) -> User:
-        """Stage a user account and surface duplicate email conflicts."""
+        """Создаёт учётную запись с проверкой уникальности адреса почты."""
         user_id = await self.session.scalar(
             text("SELECT courier.register_account(:email, :name, :hash, :role)"),
             {"email": email, "name": full_name, "hash": password_hash, "role": role.value},
@@ -30,15 +30,15 @@ class UserRepository:
         return require_found(await self.get(int(user_id)))
 
     async def get(self, user_id: int, *, for_update: bool = False) -> User | None:
-        """Fetch an account by ID and optionally acquire a row lock."""
+        """Находит учётную запись по идентификатору и при необходимости блокирует строку."""
         return await self.session.get(User, user_id, with_for_update=for_update)
 
     async def get_by_email(self, email: str) -> User | None:
-        """Find an account using its normalized email."""
+        """Находит учётную запись по нормализованному адресу почты."""
         return (await self.session.scalars(select(User).where(User.email == email))).one_or_none()
 
     async def list_page(self, query: UserQuery) -> RepositoryPage[User]:
-        """Page through users by filters and stable sorting."""
+        """Возвращает страницу пользователей с фильтрами и стабильной сортировкой."""
         stmt = select(User)
         if query.role is not None:
             stmt = stmt.where(User.role == query.role)
@@ -48,11 +48,11 @@ class UserRepository:
         return await paginate(self.session, stmt, query, sort[query.sort], User.id)
 
     async def update(self, user: User, payload: UserUpdate) -> User:
-        """Stage an update of allowed user profile fields."""
+        """Сохраняет изменения разрешённых полей профиля."""
         user.full_name = payload.full_name
         return user
 
     async def deactivate(self, user_id: int) -> User:
-        """Deactivate under the same profile lock used by dispatch."""
+        """Деактивирует учётную запись под той же блокировкой профиля, что и при назначении."""
         await self.session.execute(text("SELECT courier.deactivate_account(:id)"), {"id": user_id})
         return require_found(await self.session.get(User, user_id, populate_existing=True))

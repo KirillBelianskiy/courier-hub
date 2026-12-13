@@ -1,3 +1,3 @@
-"""Expose the ASGI application from the project root."""
+"""Точка входа ASGI-приложения из корня проекта."""
 
 from app.main import app as app

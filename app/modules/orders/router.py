@@ -1,4 +1,4 @@
-"""HTTP contracts for orders."""
+"""HTTP-маршруты заказов."""
 
 from typing import Annotated
 

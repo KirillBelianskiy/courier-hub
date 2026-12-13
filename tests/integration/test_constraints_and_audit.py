@@ -1,4 +1,4 @@
-"""Verify PostgreSQL constraints and audit independently of the HTTP services."""
+"""Проверки ограничений и аудита напрямую в PostgreSQL."""
 
 import pytest
 from sqlalchemy import text
@@ -11,7 +11,7 @@ pytestmark = pytest.mark.asyncio
 
 
 async def test_reject_invalid_rows(db_session: AsyncSession, operators: dict[str, int]) -> None:
-    """Reject bad weights and mismatched address ownership from SQL."""
+    """Проверяет отклонение недопустимого веса и адресов разных клиентов."""
     with pytest.raises(DBAPIError, match="check constraint"):
         async with db_session.begin():
             await insert_order(db_session, weight="-1")
@@ -23,7 +23,7 @@ async def test_reject_invalid_rows(db_session: AsyncSession, operators: dict[str
 async def test_parcel_changes_after_first_assignment_are_rejected(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """A previous assignment freezes composition even after release."""
+    """Проверяет неизменяемость состава даже после снятия первого назначения."""
     async with db_session.begin():
         order_id = await insert_order(db_session)
         ident = await assignment(db_session, order_id)
@@ -44,7 +44,7 @@ async def test_parcel_changes_after_first_assignment_are_rejected(
 async def test_deferred_composition_checks_final_state(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """Commit an atomic replacement but roll back an empty order at transaction end."""
+    """Проверяет успешную замену посылок и откат заказа без состава при фиксации."""
     async with db_session.begin():
         order_id = await insert_order(db_session)
         await db_session.execute(
@@ -66,7 +66,7 @@ async def test_deferred_composition_checks_final_state(
 async def test_duplicate_outcome_is_rejected(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """Reject two final records even if the first already closed the assignment."""
+    """Проверяет запрет второго результата после закрытия назначения первым."""
     async with db_session.begin():
         order_id = await insert_order(db_session)
         ident = await assignment(db_session, order_id)
@@ -88,7 +88,7 @@ async def test_duplicate_outcome_is_rejected(
 async def test_audit_order_and_assignment_changes(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """Audit both business entities with before and after images and actor."""
+    """Проверяет аудит заказа и назначения со снимками и автором изменений."""
     async with db_session.begin():
         order_id = await insert_order(db_session)
         await assignment(db_session, order_id)
@@ -113,7 +113,7 @@ async def test_audit_order_and_assignment_changes(
 async def test_status_history_tracks_actual_transitions(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """An update of the same status should produce no history event."""
+    """Проверяет отсутствие события истории при сохранении прежнего статуса."""
     async with db_session.begin():
         order_id = await insert_order(db_session)
         await db_session.execute(
@@ -129,7 +129,7 @@ async def test_status_history_tracks_actual_transitions(
 async def test_cancellation_after_release_has_its_own_clock(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """A later customer cancellation must not inherit the dispatcher's release time."""
+    """Проверяет отдельное время клиентской отмены после снятия назначения."""
     async with db_session.begin():
         order = await insert_order(db_session)
         ident = await assignment(db_session, order)
@@ -158,7 +158,7 @@ async def test_cancellation_after_release_has_its_own_clock(
 async def test_deadline_cannot_drift_from_sla(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """Reject arbitrary extensions even before assignment."""
+    """Проверяет запрет произвольного продления срока до назначения."""
     async with db_session.begin():
         order = await insert_order(db_session)
     with pytest.raises(DBAPIError, match="Deadline"):

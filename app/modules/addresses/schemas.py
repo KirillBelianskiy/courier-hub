@@ -1,4 +1,4 @@
-"""Customer address book DTOs."""
+"""Схемы запросов и ответов адресной книги."""
 
 from typing import Annotated, Literal
 
@@ -13,7 +13,7 @@ Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, ma
 
 
 class AddressFields(RequestModel):
-    """Describe an address and its assigned city zone."""
+    """Поля адреса и идентификатор его зоны."""
 
     zone_id: EntityId
     street: Street
@@ -23,15 +23,15 @@ class AddressFields(RequestModel):
 
 
 class AddressCreate(AddressFields):
-    """Create an address in the customer's address book."""
+    """Данные для добавления адреса в адресную книгу клиента."""
 
 
 class AddressUpdate(AddressFields):
-    """Replace an address revision with new values."""
+    """Новые данные для замены версии адреса."""
 
 
 class AddressRead(ReadModel):
-    """Expose an address revision and its archive timestamp."""
+    """Версия адреса и время её архивации."""
 
     id: EntityId
     customer_id: EntityId
@@ -45,7 +45,7 @@ class AddressRead(ReadModel):
 
 
 class AddressQuery(PageQuery):
-    """Filter current or archived revisions by owner-scoped attributes."""
+    """Фильтры актуальных и архивных адресов клиента."""
 
     zone_id: EntityId | None = None
     include_archived: bool = False

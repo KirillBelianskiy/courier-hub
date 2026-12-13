@@ -1,4 +1,4 @@
-"""Exercise two independent sessions and inspect rollback from outside each transaction."""
+"""Проверки конкурентных транзакций и наблюдение за откатом из другой сессии."""
 
 import asyncio
 
@@ -14,13 +14,13 @@ pytestmark = pytest.mark.asyncio
 
 
 async def order_ids(engine: AsyncEngine, count: int) -> list[int]:
-    """Insert the requested number of orders in one committed setup transaction."""
+    """Создаёт указанное число заказов в одной подготовительной транзакции."""
     async with async_sessionmaker(engine).begin() as session:
         return [await insert_order(session) for _ in range(count)]
 
 
 async def state(engine: AsyncEngine) -> tuple[list[str], list[tuple[int, int]], int, int]:
-    """Read committed order states, active assignments, audit events and outcomes."""
+    """Читает зафиксированные статусы, назначения, аудит и итоги доставок."""
     async with engine.connect() as conn:
         statuses = list(
             await conn.scalars(text("SELECT status FROM courier.delivery_orders ORDER BY id"))
@@ -39,7 +39,7 @@ async def state(engine: AsyncEngine) -> tuple[list[str], list[tuple[int, int]], 
 async def test_orders_share_terms_but_block_new_sla(
     db_engine: AsyncEngine, api_client: AsyncClient, operators: dict[str, int]
 ) -> None:
-    """The second order may commit while a tariff edit must wait for the first order."""
+    """Проверяет параллельное оформление на одном тарифе и блокировку изменения срока."""
     async with async_sessionmaker(db_engine).begin() as first:
         first_id = await insert_order(first)
         second_id = await asyncio.wait_for(new_order(api_client), timeout=8)
@@ -63,7 +63,7 @@ async def test_orders_share_terms_but_block_new_sla(
 async def test_assignment_transaction_commits(
     db_engine: AsyncEngine, operators: dict[str, int]
 ) -> None:
-    """Observe the assignment and its audit only after commit."""
+    """Проверяет видимость назначения и аудита после фиксации транзакции."""
     [order] = await order_ids(db_engine, 1)
     async with async_sessionmaker(db_engine).begin() as session:
         await assignment(session, order)
@@ -74,7 +74,7 @@ async def test_assignment_transaction_commits(
 async def test_assignment_failure_rolls_back(
     db_engine: AsyncEngine, operators: dict[str, int]
 ) -> None:
-    """Force a database error after reservation and observe the original state."""
+    """Вызывает ошибку после назначения и проверяет восстановление исходного состояния."""
     [order] = await order_ids(db_engine, 1)
     with pytest.raises(DBAPIError):
         async with async_sessionmaker(db_engine).begin() as session:
@@ -86,7 +86,7 @@ async def test_assignment_failure_rolls_back(
 async def test_completion_failure_rolls_back(
     db_engine: AsyncEngine, operators: dict[str, int]
 ) -> None:
-    """Roll back completion, assignment closure, status and trigger effects together."""
+    """Проверяет общий откат результата, назначения, статуса и записей триггеров."""
     [order] = await order_ids(db_engine, 1)
     async with async_sessionmaker(db_engine).begin() as session:
         await assignment(session, order)
@@ -104,7 +104,7 @@ async def test_completion_failure_rolls_back(
 async def compete(
     db_engine: AsyncEngine, orders: tuple[int, int], couriers: tuple[int, int]
 ) -> list[str]:
-    """Hold the first reservation open until a separate backend is visibly blocked."""
+    """Удерживает первое назначение открытым, пока PostgreSQL не покажет ожидание второй сессии."""
     factory = async_sessionmaker(db_engine)
     async with factory() as first, factory() as second:
         async with first.begin():
@@ -131,7 +131,7 @@ async def compete(
 async def test_two_orders_compete_for_same_courier(
     db_engine: AsyncEngine, operators: dict[str, int]
 ) -> None:
-    """Two dispatchers competing for one courier yield one commit and one conflict."""
+    """Проверяет одно успешное назначение и один конфликт при выборе одного курьера."""
     first, second = await order_ids(db_engine, 2)
     assert await compete(db_engine, (first, second), (201, 201)) == ["CH409"]
     assert (await state(db_engine))[:2] == (["ASSIGNED", "CREATED"], [(first, 201)])
@@ -140,7 +140,7 @@ async def test_two_orders_compete_for_same_courier(
 async def test_two_couriers_compete_for_same_order(
     db_engine: AsyncEngine, operators: dict[str, int]
 ) -> None:
-    """Two independent sessions competing for one order preserve a single reservation."""
+    """Проверяет единственность назначения при конкуренции за один заказ."""
     [order] = await order_ids(db_engine, 1)
     assert await compete(db_engine, (order, order), (201, 202)) == ["CH409"]
     assert (await state(db_engine))[:2] == (["ASSIGNED"], [(order, 201)])
@@ -149,7 +149,7 @@ async def test_two_couriers_compete_for_same_order(
 async def test_failed_reassign_preserves_original(
     db_engine: AsyncEngine, operators: dict[str, int]
 ) -> None:
-    """An unavailable replacement leaves the old assignments and audit untouched."""
+    """Проверяет сохранение исходного назначения и аудита при недоступной замене."""
     first, second = await order_ids(db_engine, 2)
     async with async_sessionmaker(db_engine).begin() as session:
         old_id = await assignment(session, first, 201)
@@ -184,7 +184,7 @@ async def test_failed_reassign_preserves_original(
 async def test_naive_check_then_insert_overbooks_a_disposable_table(
     db_engine: AsyncEngine,
 ) -> None:
-    """Demonstrate the unprotected anomaly without touching any operational constraint."""
+    """Воспроизводит аномалию в отдельной таблице без изменения рабочих ограничений."""
     async with db_engine.begin() as conn:
         await conn.exec_driver_sql(
             "CREATE TABLE courier.naive_reservations(order_id int, courier_id int)"
@@ -210,7 +210,7 @@ async def test_naive_check_then_insert_overbooks_a_disposable_table(
 async def test_dispatch_rechecks_courier_after_wait(
     db_engine: AsyncEngine, operators: dict[str, int], mutation: str, conflict: str
 ) -> None:
-    """A dispatcher waiting on the profile must see the committed eligibility change."""
+    """Проверяет повторную проверку доступности после ожидания блокировки профиля."""
     [order] = await order_ids(db_engine, 1)
     async with db_engine.begin() as writer:
         await writer.exec_driver_sql(mutation)
@@ -233,7 +233,7 @@ async def test_dispatch_rechecks_courier_after_wait(
 async def test_dispatch_freezes_route_and_contents(
     db_engine: AsyncEngine, operators: dict[str, int], mutation: str
 ) -> None:
-    """A just-committed reservation protects parcels, membership and account activity."""
+    """Проверяет, что новое назначение защищает состав, зоны и активность курьера."""
     [order] = await order_ids(db_engine, 1)
     async with async_sessionmaker(db_engine).begin() as writer:
         await assignment(writer, order)
@@ -247,7 +247,7 @@ async def test_dispatch_freezes_route_and_contents(
 
 
 async def blocked_statement(engine: AsyncEngine, statement: str, order: int) -> asyncio.Task[str]:
-    """Start an independent transaction and wait until PostgreSQL confirms a lock wait."""
+    """Запускает отдельную транзакцию и ждёт подтверждения блокировки от PostgreSQL."""
     pid = asyncio.get_running_loop().create_future()
 
     async def execute() -> str:

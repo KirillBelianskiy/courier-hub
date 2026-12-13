@@ -1,4 +1,4 @@
-"""Coordinate assignments."""
+"""Назначение, снятие и замена курьера."""
 
 from dataclasses import dataclass
 
@@ -15,14 +15,14 @@ from app.modules.orders.repository import OrderRepository
 
 @dataclass(slots=True)
 class AssignmentService:
-    """Coordinate assignments."""
+    """Сервис управления назначениями курьеров."""
 
     session: AsyncSession
     assignments: AssignmentRepository
     orders: OrderRepository
 
     async def assign_courier(self, actor: Actor, order_id: int, courier_id: int) -> AssignmentRead:
-        """Reserve a free courier for the order by calling the PostgreSQL function."""
+        """Назначает свободного курьера на заказ через функцию PostgreSQL."""
         ensure_role(actor, UserRole.DISPATCHER)
         async with self.session.begin():
             identifier = await self.assignments.call_assign_courier(
@@ -35,7 +35,7 @@ class AssignmentService:
     async def unassign_courier(
         self, actor: Actor, order_id: int, expected_assignment_id: int
     ) -> AssignmentRead:
-        """Close the expected assignment before pickup and return the order to CREATED."""
+        """Закрывает указанное назначение до забора и возвращает заказ в статус CREATED."""
         ensure_role(actor, UserRole.DISPATCHER)
         async with self.session.begin():
             identifier = await self.assignments.call_release(
@@ -48,7 +48,7 @@ class AssignmentService:
     async def reassign_courier(
         self, actor: Actor, order_id: int, expected_assignment_id: int, courier_id: int
     ) -> AssignmentRead:
-        """Replace the expected assignment atomically or preserve it on conflict."""
+        """Заменяет назначение атомарно. При конфликте прежнее назначение сохраняется."""
         ensure_role(actor, UserRole.DISPATCHER)
         async with self.session.begin():
             identifier = await self.assignments.call_release(
@@ -59,7 +59,7 @@ class AssignmentService:
             )
 
     async def get_active_assignment(self, actor: Actor, order_id: int) -> AssignmentRead:
-        """Read the order's active assignment or raise ResourceNotFound."""
+        """Возвращает активное назначение заказа или вызывает ResourceNotFound."""
         ensure_role(actor, UserRole.DISPATCHER)
         return AssignmentRead.model_validate(
             require_found(await self.assignments.get_active(order_id))
@@ -68,7 +68,7 @@ class AssignmentService:
     async def get_assignment_history(
         self, actor: Actor, order_id: int, query: AssignmentQuery
     ) -> Page[AssignmentRead]:
-        """Page through all assignments of a dispatcher-visible order."""
+        """Возвращает диспетчеру страницу истории назначений заказа."""
         ensure_role(actor, UserRole.DISPATCHER)
         require_found(await self.orders.get(order_id))
         return project_page(
@@ -78,7 +78,7 @@ class AssignmentService:
     async def get_courier_assignments(
         self, actor: Actor, query: AssignmentQuery
     ) -> Page[AssignmentRead]:
-        """Read the acting courier's assignments according to the supplied history filter."""
+        """Возвращает курьеру страницу его назначений с учётом фильтра."""
         ensure_role(actor, UserRole.COURIER)
         return project_page(
             await self.assignments.list_for_courier(actor.user_id, query), AssignmentRead, query

@@ -1,4 +1,4 @@
-"""Delivery service level persistence."""
+"""Модель тарифа доставки."""
 
 from decimal import Decimal
 from typing import TYPE_CHECKING
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 class ServiceLevel(Base):
-    """Define the weight limit and promised delivery duration of an offered service."""
+    """Тариф с ограничением веса и сроком доставки."""
 
     __tablename__ = "service_levels"
     __table_args__ = (

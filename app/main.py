@@ -1,4 +1,4 @@
-"""FastAPI entry point for the Courier Hub delivery service."""
+"""Точка входа FastAPI для Courier Hub."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -35,7 +35,7 @@ from app.modules.zones.router import router as zones_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Configure a lazy database pool when application credentials are present."""
+    """Настраивает пул соединений при наличии учётных данных приложения."""
     settings = get_settings()
     engine = None
     password = settings.db_app_password
@@ -112,7 +112,7 @@ for router in (
 
 @app.get("/health", include_in_schema=False)
 async def health(session: SessionDep, response: Response) -> dict[str, str]:
-    """Verify that the runtime role can connect to its database."""
+    """Проверяет подключение к базе данных от имени прикладной роли."""
     database = await session.scalar(text("SELECT current_database()"))
     if isinstance(database, str) and database.endswith("_demo"):
         response.headers["X-Courier-Demo"] = "1"

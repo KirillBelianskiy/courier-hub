@@ -1,4 +1,4 @@
-"""Measure three PostgreSQL query plans on a dedicated load database."""
+"""Замеры трёх запросов PostgreSQL на отдельной нагрузочной базе."""
 
 import argparse
 import asyncio
@@ -32,14 +32,14 @@ OPERATIONAL_TABLES = (
 
 
 def plan_nodes(plan: dict[str, Any]) -> Iterator[dict[str, Any]]:
-    """Walk nested joins and scans without double-counting inclusive buffers."""
+    """Обходит узлы плана, включая вложенные соединения и сканирования."""
     yield plan
     for child in plan.get("Plans", []):
         yield from plan_nodes(child)
 
 
 def summarize(samples: list[dict[str, Any]]) -> dict[str, Any]:
-    """Keep raw plans and identify the observed plan closest to median execution time."""
+    """Сохраняет исходные планы и выбирает ближайший к медиане времени выполнения."""
     elapsed = median(sample["Execution Time"] for sample in samples)
     representative = min(samples, key=lambda sample: abs(sample["Execution Time"] - elapsed))
     plan = representative["Plan"]
@@ -59,7 +59,7 @@ def summarize(samples: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def update_document(result: dict[str, Any], path: Path) -> None:
-    """Replace only the measured section of the defense notes after a completed run."""
+    """Обновляет раздел документации с результатами завершённого замера."""
     start, end = "<!-- benchmark:start -->", "<!-- benchmark:end -->"
     top, _, rest = path.read_text().partition(start)
     _, separator, bottom = rest.partition(end)
@@ -103,7 +103,7 @@ async def measure(
     parameters: dict[str, datetime],
     repeats: int,
 ) -> dict[str, dict[str, Any]]:
-    """Warm each query once, then collect actual plans and median execution time."""
+    """Прогревает каждый запрос и собирает фактические планы и медиану времени."""
     reports: dict[str, dict[str, Any]] = {}
     for name in NAMES:
         query = text((ROOT / "sql" / "explain" / f"{name}.sql").read_text())
@@ -119,7 +119,7 @@ async def measure(
 
 
 async def run(start: datetime, repeats: int) -> dict[str, Any]:
-    """Drop only candidate indexes in a reversible transaction on the load database."""
+    """Снимает индексы эксперимента в откатываемой транзакции на нагрузочной базе."""
     settings = get_settings()
     if not settings.db_name.endswith("_load"):
         raise SystemExit("Select a dedicated database ending in _load")
@@ -176,7 +176,7 @@ async def run(start: datetime, repeats: int) -> dict[str, Any]:
 
 
 def main() -> None:
-    """Write actual baseline and treatment plans to a JSON file."""
+    """Записывает фактические планы до и после добавления индексов в JSON."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start", default="2026-11-17T00:00:00+03:00")
     parser.add_argument("--repeats", type=int, default=5)

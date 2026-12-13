@@ -1,4 +1,4 @@
-"""Service level catalog DTOs."""
+"""Схемы справочника тарифов."""
 
 from typing import Literal
 
@@ -7,7 +7,7 @@ from app.common.schemas import Code, EntityId, Name, ReadModel, RequestModel, Sl
 
 
 class ServiceLevelUpdate(RequestModel):
-    """Replace the display name, terms and activation state of a service level."""
+    """Новое название, условия и состояние активности тарифа."""
 
     name: Name
     max_weight_kg: WeightKg
@@ -16,14 +16,14 @@ class ServiceLevelUpdate(RequestModel):
 
 
 class ServiceLevelCreate(ServiceLevelUpdate):
-    """Create a service level with a stable business code."""
+    """Данные для создания тарифа с постоянным кодом."""
 
     code: Code
     is_active: bool = True
 
 
 class ServiceLevelRead(ReadModel):
-    """Expose service level terms and catalog state."""
+    """Условия тарифа и его состояние в справочнике."""
 
     id: EntityId
     code: Code
@@ -34,7 +34,7 @@ class ServiceLevelRead(ReadModel):
 
 
 class ServiceLevelQuery(PageQuery):
-    """Filter service levels by activation state."""
+    """Фильтр тарифов по активности."""
 
     is_active: bool | None = None
     sort: Literal["id", "code", "name", "sla_minutes"] = "id"

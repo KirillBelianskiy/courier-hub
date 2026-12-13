@@ -1,4 +1,4 @@
-"""Coordinate addresses."""
+"""Операции адресной книги."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -16,14 +16,14 @@ from app.modules.zones.repository import ZoneRepository
 
 @dataclass(slots=True)
 class AddressService:
-    """Coordinate addresses."""
+    """Сервис управления адресной книгой клиента."""
 
     session: AsyncSession
     addresses: AddressRepository
     zones: ZoneRepository
 
     async def create_address(self, actor: Actor, payload: AddressCreate) -> AddressRead:
-        """Create an owned address in an active zone or raise BusinessRuleViolation."""
+        """Создаёт адрес клиента в активной зоне или вызывает BusinessRuleViolation."""
         ensure_role(actor, UserRole.CUSTOMER)
         async with self.session.begin():
             zone = require_found(await self.zones.get(payload.zone_id, for_update=True))
@@ -32,14 +32,14 @@ class AddressService:
             return AddressRead.model_validate(await self.addresses.create(actor.user_id, payload))
 
     async def get_address(self, actor: Actor, address_id: int) -> AddressRead:
-        """Find an owned revision or raise ResourceNotFound."""
+        """Находит версию адреса клиента или вызывает ResourceNotFound."""
         ensure_role(actor, UserRole.CUSTOMER)
         return AddressRead.model_validate(
             require_found(await self.addresses.get(actor.user_id, address_id))
         )
 
     async def get_addresses(self, actor: Actor, query: AddressQuery) -> Page[AddressRead]:
-        """Page through the customer's address book."""
+        """Возвращает страницу адресной книги клиента."""
         ensure_role(actor, UserRole.CUSTOMER)
         return project_page(
             await self.addresses.list_page(actor.user_id, query), AddressRead, query
@@ -48,7 +48,7 @@ class AddressService:
     async def update_address(
         self, actor: Actor, address_id: int, payload: AddressUpdate
     ) -> AddressRead:
-        """Archive the active revision and create its replacement atomically."""
+        """Архивирует текущую версию и создаёт замену в одной транзакции."""
         ensure_role(actor, UserRole.CUSTOMER)
         async with self.session.begin():
             old = require_found(
@@ -63,7 +63,7 @@ class AddressService:
             return AddressRead.model_validate(await self.addresses.create(actor.user_id, payload))
 
     async def delete_address(self, actor: Actor, address_id: int) -> None:
-        """Archive the owned address while preserving existing order references."""
+        """Архивирует адрес клиента с сохранением ссылок из заказов."""
         ensure_role(actor, UserRole.CUSTOMER)
         async with self.session.begin():
             address = require_found(

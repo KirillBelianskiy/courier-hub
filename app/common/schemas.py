@@ -1,4 +1,4 @@
-"""Common types and DTO configuration for the HTTP boundary."""
+"""Общие типы и настройки моделей HTTP API."""
 
 from decimal import Decimal
 from typing import Annotated
@@ -7,7 +7,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstr
 
 
 def reject_boolean(value: object) -> object:
-    """Keep numeric path and query strings valid without coercing JSON true to 1."""
+    """Отклоняет логические значения, сохраняя поддержку чисел в URL."""
     if isinstance(value, bool):
         raise ValueError("Expected an integer")
     return value
@@ -23,12 +23,12 @@ SlaMinutes = Annotated[int, Field(ge=1, le=525_600), BeforeValidator(reject_bool
 
 
 class RequestModel(BaseModel):
-    """Reject request fields that do not belong to the API contract."""
+    """Базовая модель запроса, запрещающая неизвестные поля."""
 
     model_config = ConfigDict(extra="forbid")
 
 
 class ReadModel(BaseModel):
-    """Allow projection from explicitly loaded ORM attributes."""
+    """Базовая модель ответа с чтением загруженных атрибутов ORM."""
 
     model_config = ConfigDict(from_attributes=True)

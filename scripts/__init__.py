@@ -1,1 +1,1 @@
-"""Scripts package."""
+"""Командные скрипты Courier Hub."""

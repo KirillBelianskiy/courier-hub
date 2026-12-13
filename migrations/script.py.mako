@@ -11,10 +11,10 @@ depends_on: str | Sequence[str] | None = ${repr(depends_on)}
 
 
 def upgrade() -> None:
-    """Apply this revision."""
+    """Применяет миграцию."""
     ${upgrades if upgrades else "pass"}
 
 
 def downgrade() -> None:
-    """Revert this revision."""
+    """Откатывает миграцию."""
     ${downgrades if downgrades else "pass"}

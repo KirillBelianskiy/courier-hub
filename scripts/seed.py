@@ -1,4 +1,4 @@
-"""Generate and load standard or performance data into a dedicated database."""
+"""Генерация и загрузка демонстрационных или нагрузочных данных в отдельную базу."""
 
 import argparse
 import asyncio
@@ -26,7 +26,7 @@ async def seed_database(
     batch_size: int = 1_000,
     demo_password: SecretStr | None = None,
 ) -> LoadResult:
-    """Validate the generated dataset before starting its atomic import."""
+    """Проверяет сформированный набор перед атомарным импортом."""
     dataset = generate_dataset(plan)
     issues = validate_generated_data(dataset, plan)
     if issues:
@@ -39,7 +39,7 @@ async def seed_database(
 
 
 async def run(plan: GenerationPlan, batch_size: int) -> LoadResult:
-    """Run the import using the migration role, isolated from the application pool."""
+    """Выполняет импорт через отдельное подключение от имени роли миграций."""
     settings = get_settings()
     suffix = "_demo" if plan.scale == DatasetScale.STANDARD else "_load"
     if not settings.db_name.endswith(suffix):
@@ -60,7 +60,7 @@ async def run(plan: GenerationPlan, batch_size: int) -> LoadResult:
 
 
 def main() -> None:
-    """Read seed configuration and report committed record and batch counts."""
+    """Читает параметры генерации и выводит число загруженных записей и пакетов."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scale", choices=tuple(DatasetScale))
     parser.add_argument("--seed", type=int, default=42)

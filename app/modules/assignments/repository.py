@@ -1,4 +1,4 @@
-"""Persist and read assignments."""
+"""Запросы и операции над назначениями."""
 
 from dataclasses import dataclass
 
@@ -13,16 +13,16 @@ from app.modules.assignments.schemas import AssignmentQuery
 
 @dataclass(slots=True)
 class AssignmentRepository:
-    """Persist and read assignments."""
+    """Репозиторий назначений курьеров."""
 
     session: AsyncSession
 
     async def get(self, assignment_id: int) -> CourierAssignment | None:
-        """Find an assignment by its identity after a state change."""
+        """Находит назначение по идентификатору после изменения состояния."""
         return await self.session.get(CourierAssignment, assignment_id)
 
     async def get_active(self, order_id: int) -> CourierAssignment | None:
-        """Read the unique open assignment for the order."""
+        """Находит единственное открытое назначение заказа."""
         return (
             await self.session.scalars(
                 select(CourierAssignment).where(
@@ -34,19 +34,19 @@ class AssignmentRepository:
     async def list_for_order(
         self, order_id: int, query: AssignmentQuery
     ) -> RepositoryPage[CourierAssignment]:
-        """Page and sort assignment history for one order."""
+        """Возвращает отсортированную страницу истории назначений заказа."""
         stmt = select(CourierAssignment).where(CourierAssignment.order_id == order_id)
         return await self._list(stmt, query)
 
     async def list_for_courier(
         self, courier_id: int, query: AssignmentQuery
     ) -> RepositoryPage[CourierAssignment]:
-        """Page and sort assignments for one courier."""
+        """Возвращает отсортированную страницу назначений курьера."""
         stmt = select(CourierAssignment).where(CourierAssignment.courier_id == courier_id)
         return await self._list(stmt, query)
 
     async def call_assign_courier(self, order_id: int, courier_id: int, dispatcher_id: int) -> int:
-        """Invoke the PostgreSQL assignment operation in the caller's transaction."""
+        """Вызывает функцию назначения курьера в текущей транзакции."""
         result = await self.session.execute(
             text("SELECT courier.assign_courier(:order_id, :courier_id, :dispatcher_id)"),
             {"order_id": order_id, "courier_id": courier_id, "dispatcher_id": dispatcher_id},
@@ -60,7 +60,7 @@ class AssignmentRepository:
         dispatcher_id: int,
         replacement_id: int | None = None,
     ) -> int:
-        """Close the expected assignment and optionally replace it atomically."""
+        """Закрывает указанное назначение и при необходимости заменяет его в одной транзакции."""
         result = await self.session.execute(
             text("SELECT courier.release_assignment(:order_id, :assignment_id, :actor, :new_id)"),
             {
@@ -73,7 +73,7 @@ class AssignmentRepository:
         return int(result.scalar_one())
 
     async def call_confirm_pickup(self, order_id: int, courier_id: int) -> int:
-        """Check ownership and record pickup on the current assignment."""
+        """Проверяет исполнителя и фиксирует забор по текущему назначению."""
         result = await self.session.execute(
             text("SELECT courier.confirm_pickup(:order_id, :courier_id)"),
             {"order_id": order_id, "courier_id": courier_id},

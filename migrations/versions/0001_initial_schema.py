@@ -1,4 +1,4 @@
-"""Create the courier baseline and server-side operations."""
+"""Базовые объекты схемы courier и серверные операции."""
 
 from alembic import op
 
@@ -32,7 +32,7 @@ SCRIPTS = (
 
 
 def upgrade() -> None:
-    """Create the schema objects and grant only runtime capabilities."""
+    """Создаёт объекты схемы и выдаёт прикладной роли необходимые права."""
     settings = get_settings()
     app_role = '"' + settings.db_app_user.replace('"', '""') + '"'
     timezone = "'" + settings.city_timezone.replace("'", "''") + "'"
@@ -41,7 +41,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Remove courier objects while keeping the schema and Alembic version table."""
+    """Удаляет объекты courier, сохраняя схему и таблицу версий Alembic."""
     for name in ("v_active_deliveries", "v_courier_performance"):
         op.execute(f"DROP VIEW courier.{name}")
     op.execute("DROP MATERIALIZED VIEW courier.mv_zone_daily_statistics")
