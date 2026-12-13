@@ -56,7 +56,3 @@ make benchmark
 docker compose run --rm migrate python -m scripts.create_dispatcher \
   --email dispatcher@example.com --name "Диспетчер"
 ```
-
-## Материалы для защиты
-
-[Сценарий защиты](doc/defense.md) · [Матрица ТЗ и результаты проверок](doc/requirements.md) · [Архитектура и доступ](doc/architecture.md) · [ER](doc/er_diagram.md) · [3НФ](doc/database.md) · [Бизнес-правила](doc/business_rules.md) · [Транзакции](doc/transactions.md) · [Контракты API](doc/api.md) · [Планы](doc/performance.md)
