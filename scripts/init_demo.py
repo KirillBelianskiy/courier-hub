@@ -1,11 +1,11 @@
-"""Generate private local Compose settings without replacing an existing configuration."""
+"""Подготовка локальных настроек Compose с сохранением существующего файла."""
 
 from pathlib import Path
 from secrets import token_hex
 
 
 def main() -> None:
-    """Write .env once with fresh, independent credentials and a dedicated volume."""
+    """Создаёт .env с отдельными секретами и именем демонстрационного проекта Compose."""
     template = Path(".env.example").read_text()
     for key in (
         "POSTGRES_PASSWORD",

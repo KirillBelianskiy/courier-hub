@@ -1,4 +1,4 @@
-"""Courier assignment commands and public history DTOs."""
+"""Схемы команд назначения курьеров и ответов с историей."""
 
 from typing import Literal
 
@@ -10,7 +10,7 @@ from app.common.schemas import EntityId, ReadModel, RequestModel
 
 
 class AssignCourier(RequestModel):
-    """Identify the courier chosen by the dispatcher."""
+    """Идентификатор выбранного диспетчером курьера."""
 
     model_config = ConfigDict(json_schema_extra={"examples": [{"courier_id": 2}]})
 
@@ -18,7 +18,7 @@ class AssignCourier(RequestModel):
 
 
 class ReassignCourier(RequestModel):
-    """Replace a specific active assignment to detect dispatcher races."""
+    """Идентификаторы ожидаемого назначения и нового курьера для безопасной замены."""
 
     model_config = ConfigDict(
         json_schema_extra={"examples": [{"expected_assignment_id": 315, "courier_id": 3}]}
@@ -29,7 +29,7 @@ class ReassignCourier(RequestModel):
 
 
 class UnassignCourier(RequestModel):
-    """Identify the active assignment the dispatcher intends to close."""
+    """Идентификатор назначения, которое диспетчер хочет закрыть."""
 
     model_config = ConfigDict(json_schema_extra={"examples": [{"expected_assignment_id": 315}]})
 
@@ -37,7 +37,7 @@ class UnassignCourier(RequestModel):
 
 
 class AssignmentRead(ReadModel):
-    """Expose an assignment period and its pickup and closure state."""
+    """Период назначения, время забора и состояние закрытия."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -67,7 +67,7 @@ class AssignmentRead(ReadModel):
 
 
 class AssignmentQuery(PageQuery):
-    """Sort assignment history or show the currently assigned work."""
+    """Фильтры и сортировка истории назначений."""
 
     active_only: bool = False
     sort: Literal["id", "assigned_at"] = "assigned_at"

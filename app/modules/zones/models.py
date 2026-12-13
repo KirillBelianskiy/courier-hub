@@ -1,4 +1,4 @@
-"""Service area persistence."""
+"""Модель зоны обслуживания."""
 
 from typing import TYPE_CHECKING
 
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 class ServiceZone(Base):
-    """Identify a stable district in the operating city."""
+    """Район города с постоянным идентификатором."""
 
     __tablename__ = "service_zones"
     __table_args__ = (

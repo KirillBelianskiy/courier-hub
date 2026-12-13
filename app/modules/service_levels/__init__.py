@@ -1,1 +1,1 @@
-"""Service Levels package."""
+"""Тарифы доставки."""

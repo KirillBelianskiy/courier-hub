@@ -1,4 +1,4 @@
-"""Persist and read zones."""
+"""Запросы к справочнику зон."""
 
 from dataclasses import dataclass
 
@@ -13,23 +13,23 @@ from app.modules.zones.schemas import ZoneCreate, ZoneQuery, ZoneUpdate
 
 @dataclass(slots=True)
 class ZoneRepository:
-    """Persist and read zones."""
+    """Репозиторий зон обслуживания."""
 
     session: AsyncSession
 
     async def create(self, payload: ZoneCreate) -> ServiceZone:
-        """Stage a new zone with a unique code."""
+        """Добавляет зону с уникальным кодом."""
         entry = ServiceZone(**payload.model_dump())
         self.session.add(entry)
         await self.session.flush()
         return entry
 
     async def get(self, zone_id: int, *, for_update: bool = False) -> ServiceZone | None:
-        """Read a zone and optionally lock it for catalog changes."""
+        """Читает зону и при необходимости блокирует строку для изменения справочника."""
         return await self.session.get(ServiceZone, zone_id, with_for_update=for_update)
 
     async def list_page(self, query: ZoneQuery) -> RepositoryPage[ServiceZone]:
-        """Apply the activation filter, sort and pagination."""
+        """Возвращает страницу зон с фильтром активности и сортировкой."""
         stmt = select(ServiceZone)
         if query.is_active is not None:
             stmt = stmt.where(ServiceZone.is_active == query.is_active)
@@ -37,7 +37,7 @@ class ZoneRepository:
         return await paginate(self.session, stmt, query, sort[query.sort], ServiceZone.id)
 
     async def update(self, zone: ServiceZone, payload: ZoneUpdate) -> ServiceZone:
-        """Stage a change to display name or activation."""
+        """Меняет название или активность зоны."""
         zone.name = payload.name
         zone.is_active = payload.is_active
         return zone

@@ -1,1 +1,1 @@
-"""Versioned migration entry points."""
+"""Версии миграций базы данных."""

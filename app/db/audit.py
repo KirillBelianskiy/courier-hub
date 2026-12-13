@@ -1,4 +1,4 @@
-"""Audit storage shared by the audited business modules."""
+"""Модель журнала аудита предметных сущностей."""
 
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 
 class AuditLog(Base):
-    """Store operation, actor, timestamp and relevant row versions."""
+    """Операция, её автор, время и снимки строки до и после изменения."""
 
     __tablename__ = "audit_log"
     __table_args__ = (

@@ -1,4 +1,4 @@
-"""Load all mapped classes for Alembic and mapper configuration."""
+"""Реестр моделей для Alembic и настройки связей ORM."""
 
 from app.db.audit import AuditLog
 from app.db.base import Base

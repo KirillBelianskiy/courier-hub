@@ -1,4 +1,4 @@
-"""Persist and read orders."""
+"""Запросы и операции над заказами."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -21,7 +21,7 @@ from app.modules.zones.models import ServiceZone
 
 @dataclass(slots=True)
 class OrderRepository:
-    """Persist and read orders."""
+    """Репозиторий заказов, посылок и истории статусов."""
 
     session: AsyncSession
 
@@ -36,7 +36,7 @@ class OrderRepository:
         recipient_name: str,
         recipient_phone: str,
     ) -> DeliveryOrder:
-        """Stage a new order header in the same transaction as its parcels."""
+        """Добавляет заказ в той же транзакции, что и его посылки."""
         order = DeliveryOrder(
             pickup_address_id=pickup_address_id,
             dropoff_address_id=dropoff_address_id,
@@ -51,7 +51,7 @@ class OrderRepository:
         return order
 
     async def lock_route(self, customer_id: int, pickup: int, dropoff: int) -> None:
-        """Lock owned addresses and zones in ID order before reading the service level."""
+        """Блокирует адреса клиента и зоны по идентификаторам перед чтением тарифа."""
         ids = {pickup, dropoff}
         rows = (
             await self.session.execute(
@@ -72,11 +72,11 @@ class OrderRepository:
         )
 
     async def get(self, order_id: int) -> DeliveryOrder | None:
-        """Read a header for dispatcher history."""
+        """Возвращает основные данные заказа для истории назначений."""
         return await self.session.get(DeliveryOrder, order_id)
 
     async def lock_owned(self, order_id: int, customer_id: int) -> DeliveryOrder | None:
-        """Lock only an owned order, keeping inaccessible orders invisible."""
+        """Блокирует только заказ указанного клиента."""
         return (
             await self.session.scalars(
                 select(DeliveryOrder)
@@ -89,7 +89,7 @@ class OrderRepository:
         ).one_or_none()
 
     async def has_assignments(self, order_id: int) -> bool:
-        """Check history in a fresh statement after acquiring the order lock."""
+        """Проверяет историю назначений отдельным запросом после блокировки заказа."""
         return bool(
             await self.session.scalar(
                 select(
@@ -101,7 +101,7 @@ class OrderRepository:
         )
 
     async def get_visible(self, order_id: int, actor: Actor) -> DeliveryOrder | None:
-        """Fetch an authorized order with addresses and ordered parcels eagerly loaded."""
+        """Загружает доступный пользователю заказ с адресами и упорядоченными посылками."""
         stmt = (
             select(DeliveryOrder)
             .where(DeliveryOrder.id == order_id)
@@ -115,7 +115,7 @@ class OrderRepository:
         return (await self.session.scalars(self._visible(stmt, actor))).one_or_none()
 
     async def list_page(self, actor: Actor, query: OrderQuery) -> RepositoryPage[DeliveryOrder]:
-        """Page actor-scoped orders with pickup addresses loaded for owner projection."""
+        """Возвращает доступные заказы с адресами забора для определения владельца."""
         stmt = self._visible(select(DeliveryOrder), actor).options(
             selectinload(DeliveryOrder.pickup_address)
         )
@@ -135,7 +135,7 @@ class OrderRepository:
         return await paginate(self.session, stmt, query, sort[query.sort], DeliveryOrder.id)
 
     async def replace_parcels(self, order_id: int, parcels: list[ParcelWrite]) -> list[Parcel]:
-        """Replace parcel rows in request order while the parent order is locked."""
+        """Заменяет посылки в порядке запроса, пока заказ заблокирован."""
         await self.session.execute(delete(Parcel).where(Parcel.order_id == order_id))
         rows = [
             Parcel(order_id=order_id, position=position, **p.model_dump())
@@ -148,18 +148,18 @@ class OrderRepository:
     async def get_status_history(
         self, order_id: int, query: PageQuery
     ) -> RepositoryPage[OrderStatusHistory]:
-        """Page through recorded status transitions ordered by event identity."""
+        """Возвращает страницу переходов статуса в порядке идентификаторов событий."""
         stmt = select(OrderStatusHistory).where(OrderStatusHistory.order_id == order_id)
         return await paginate(self.session, stmt, query, OrderStatusHistory.id)
 
     async def set_actor_context(self, actor_id: int) -> None:
-        """Set a transaction-local actor for audit and history triggers."""
+        """Устанавливает автора операции для триггеров аудита и истории в текущей транзакции."""
         await self.session.execute(
             text("SELECT set_config('courier.actor_id', :actor, true)"), {"actor": str(actor_id)}
         )
 
     async def call_cancel_order(self, order_id: int, customer_id: int) -> None:
-        """Cancel the owned order and release any active assignment."""
+        """Отменяет заказ клиента и закрывает активное назначение."""
         await self.session.execute(
             text("SELECT courier.cancel_order(:o, :c)"), {"o": order_id, "c": customer_id}
         )

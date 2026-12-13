@@ -1,4 +1,4 @@
-"""Persist and read addresses."""
+"""Запросы к адресной книге."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -14,12 +14,12 @@ from app.modules.addresses.schemas import AddressCreate, AddressQuery, AddressUp
 
 @dataclass(slots=True)
 class AddressRepository:
-    """Persist and read addresses."""
+    """Репозиторий версий адресов."""
 
     session: AsyncSession
 
     async def create(self, customer_id: int, payload: AddressCreate | AddressUpdate) -> Address:
-        """Stage a new immutable address revision for the owner."""
+        """Добавляет новую неизменяемую версию адреса клиента."""
         address = Address(customer_id=customer_id, **payload.model_dump())
         self.session.add(address)
         await self.session.flush()
@@ -28,14 +28,14 @@ class AddressRepository:
     async def get(
         self, customer_id: int, address_id: int, *, for_update: bool = False
     ) -> Address | None:
-        """Fetch an owned address even when archived and optionally lock the row."""
+        """Находит версию адреса, включая архивные, и при необходимости блокирует строку."""
         stmt = select(Address).where(Address.id == address_id, Address.customer_id == customer_id)
         return (
             await self.session.scalars(stmt.with_for_update() if for_update else stmt)
         ).one_or_none()
 
     async def list_page(self, customer_id: int, query: AddressQuery) -> RepositoryPage[Address]:
-        """Page through revisions belonging to the specified customer."""
+        """Возвращает страницу версий адресов указанного клиента."""
         stmt = select(Address).where(Address.customer_id == customer_id)
         if not query.include_archived:
             stmt = stmt.where(Address.archived_at.is_(None))
@@ -45,5 +45,5 @@ class AddressRepository:
         return await paginate(self.session, stmt, query, sort[query.sort], Address.id)
 
     async def archive(self, address: Address, *, archived_at: datetime) -> None:
-        """Set the archive timestamp while preserving historical geographic fields."""
+        """Устанавливает дату архивации, сохраняя исторические реквизиты адреса."""
         address.archived_at = archived_at

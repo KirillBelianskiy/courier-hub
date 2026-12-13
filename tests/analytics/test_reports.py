@@ -1,4 +1,4 @@
-"""Check reports against small, exact control sets in PostgreSQL."""
+"""Проверка отчётов на небольших контрольных наборах в PostgreSQL."""
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -24,7 +24,7 @@ async def terminal(
     late: bool = False,
     failed: bool = False,
 ) -> None:
-    """Complete a controlled historical delivery while using the real state machine."""
+    """Завершает историческую контрольную доставку через реальные переходы статусов."""
     due = finished - timedelta(minutes=10) if late else finished
     order = await insert_order(session, due_at=due)
     if prior_courier is None:
@@ -75,14 +75,14 @@ async def terminal(
 
 
 def report_period() -> ReportPeriod:
-    """Select three complete UTC days, starting at the control set's first day."""
+    """Выбирает три полных дня UTC начиная с первого дня контрольного набора."""
     return ReportPeriod(date_from=FIRST.date(), date_to=(FIRST + timedelta(days=3)).date())
 
 
 async def test_performance_credits_performing_courier(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """Credit the completed order only to its final courier after reassignment."""
+    """Проверяет, что доставка после замены учитывается у фактического исполнителя."""
     async with db_session.begin():
         await terminal(db_session, FIRST, courier_id=202, prior_courier=201)
     result = await AnalyticsRepository(db_session).get_courier_performance(
@@ -94,7 +94,7 @@ async def test_performance_credits_performing_courier(
 async def test_on_time_percentage_includes_deadline(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """One exact-deadline and one late success yield exactly 50 percent."""
+    """Проверяет долю 50 процентов при одном вручении в срок и одном опоздании."""
     async with db_session.begin():
         await terminal(db_session, FIRST)
         await terminal(db_session, FIRST + timedelta(hours=1), late=True)
@@ -109,7 +109,7 @@ async def test_on_time_percentage_includes_deadline(
 async def test_daily_dynamics_fills_missing_days(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """Fill an empty day and use the previous calendar day for deltas."""
+    """Проверяет пустой день и расчёт изменения относительно предыдущего дня."""
     async with db_session.begin():
         for offset in (0, 0, 2, 2, 2):
             await terminal(db_session, FIRST + timedelta(days=offset))
@@ -123,7 +123,7 @@ async def test_daily_dynamics_fills_missing_days(
 async def test_ranking_handles_ties_before_paging(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """Compute shared ranks across the full result before applying pagination."""
+    """Проверяет общие места рейтинга до применения пагинации."""
     async with db_session.begin():
         for courier_id in (201, 202):
             await terminal(db_session, FIRST, courier_id=courier_id)
@@ -139,7 +139,7 @@ async def test_ranking_handles_ties_before_paging(
 async def test_as_of_only_changes_elapsed_time_and_overdue(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """Keep live rows even for a deadline comparison before order creation."""
+    """Проверяет сохранение текущих заказов при оценке просрочки на прошлую дату."""
     from app.modules.analytics.schemas import OperationsQuery, ZoneWorkloadQuery
 
     async with db_session.begin():
@@ -168,7 +168,7 @@ async def test_as_of_only_changes_elapsed_time_and_overdue(
 async def test_city_midnight_and_refresh_boundary(
     db_session: AsyncSession, operators: dict[str, int]
 ) -> None:
-    """Include the left boundary in Moscow and refresh the cached calendar explicitly."""
+    """Проверяет левую границу дня по Москве и явное обновление дневной сводки."""
     start = FIRST.replace(hour=21)
     period = ReportPeriod(
         date_from=start.date() + timedelta(days=1), date_to=start.date() + timedelta(days=2)

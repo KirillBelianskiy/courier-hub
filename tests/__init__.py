@@ -1,1 +1,1 @@
-"""Automated checks for Courier Hub."""
+"""Автоматические проверки Courier Hub."""

@@ -1,4 +1,4 @@
-"""HTTP contracts for auth."""
+"""HTTP-маршруты регистрации и входа."""
 
 from fastapi import APIRouter
 

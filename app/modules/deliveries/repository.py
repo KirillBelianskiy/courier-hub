@@ -1,4 +1,4 @@
-"""Persist and read deliveries."""
+"""Запросы и команды завершения доставки."""
 
 from dataclasses import dataclass
 
@@ -15,14 +15,14 @@ from app.modules.deliveries.schemas import DeliveryHistoryQuery
 
 @dataclass(slots=True)
 class DeliveryRepository:
-    """Persist and read deliveries."""
+    """Репозиторий результатов доставки."""
 
     session: AsyncSession
 
     async def call_complete_delivery(
         self, order_id: int, courier_id: int, outcome: DeliveryOutcome, failure_reason: str | None
     ) -> int:
-        """Invoke terminal completion in PostgreSQL and return the attempt identity."""
+        """Вызывает функцию завершения доставки и возвращает идентификатор попытки."""
         result = await self.session.execute(
             text(
                 "SELECT courier.complete_delivery("
@@ -33,11 +33,11 @@ class DeliveryRepository:
         return int(result.scalar_one())
 
     async def get(self, attempt_id: int) -> DeliveryAttempt | None:
-        """Fetch the attempt created by the completion function."""
+        """Находит попытку, созданную при завершении доставки."""
         return await self.session.get(DeliveryAttempt, attempt_id)
 
     async def get_for_order(self, order_id: int) -> DeliveryAttempt | None:
-        """Fetch the single final attempt of an order."""
+        """Возвращает единственный итог доставки заказа."""
         return (
             await self.session.scalars(
                 select(DeliveryAttempt).where(DeliveryAttempt.order_id == order_id)
@@ -47,7 +47,7 @@ class DeliveryRepository:
     async def list_for_courier(
         self, courier_id: int, query: DeliveryHistoryQuery
     ) -> RepositoryPage[DeliveryAttempt]:
-        """Page through terminal outcomes linked to the courier's actual assignments."""
+        """Возвращает страницу результатов по назначениям курьера."""
         stmt = (
             select(DeliveryAttempt)
             .join(CourierAssignment, CourierAssignment.id == DeliveryAttempt.assignment_id)

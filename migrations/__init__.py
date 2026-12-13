@@ -1,1 +1,1 @@
-"""Database migrations for Courier Hub."""
+"""Миграции базы данных Courier Hub."""

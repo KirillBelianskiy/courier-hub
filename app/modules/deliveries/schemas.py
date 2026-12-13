@@ -1,4 +1,4 @@
-"""Courier pickup, successful delivery and return-confirmed failure DTOs."""
+"""Схемы забора, вручения и неудачной доставки с возвратом."""
 
 from typing import Annotated, Literal
 
@@ -14,7 +14,7 @@ FailureReason = Annotated[
 
 
 class DeliveryFailure(RequestModel):
-    """Confirm a failed delivery after all parcels return to the sender."""
+    """Причина неудачи и подтверждение возврата всех посылок отправителю."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -28,14 +28,14 @@ class DeliveryFailure(RequestModel):
     @field_validator("returned_to_sender", mode="before")
     @classmethod
     def require_confirmation(cls, value: object) -> Literal[True]:
-        """Only JSON true confirms the physical return of the parcels."""
+        """Принимает только логическое значение true как подтверждение возврата."""
         if value is not True:
             raise ValueError("Confirm the return with true")
         return True
 
 
 class DeliveryAttemptRead(ReadModel):
-    """Expose the terminal result and the actual assignment responsible for it."""
+    """Итог доставки со ссылкой на фактическое назначение."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -61,7 +61,7 @@ class DeliveryAttemptRead(ReadModel):
 
 
 class DeliveryHistoryQuery(PageQuery):
-    """Filter and sort terminal results credited to the acting courier."""
+    """Фильтры и сортировка результатов текущего курьера."""
 
     outcome: DeliveryOutcome | None = None
     sort: Literal["id", "finished_at"] = "finished_at"
