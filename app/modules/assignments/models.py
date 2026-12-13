@@ -1,4 +1,4 @@
-"""Courier assignment history."""
+"""Модель истории назначений курьеров."""
 
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
 
 class CourierAssignment(Base):
-    """Record one period of responsibility for an order."""
+    """Период ответственности курьера за заказ."""
 
     __tablename__ = "courier_assignments"
     __table_args__ = (

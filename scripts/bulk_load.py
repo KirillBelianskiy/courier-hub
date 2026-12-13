@@ -1,4 +1,4 @@
-"""Load reproducible datasets atomically in dedicated databases."""
+"""Атомарная загрузка воспроизводимых наборов в отдельные базы данных."""
 
 from collections import defaultdict
 from collections.abc import Iterator
@@ -29,20 +29,20 @@ from scripts.generate_data import GeneratedDataset, dataset_row_count
 
 @dataclass(frozen=True, slots=True)
 class LoadResult:
-    """Summarize committed rows and processed batches."""
+    """Количество записей и пакетов успешного импорта."""
 
     operational_rows: int
     batch_count: int
 
 
 class DataLoadError(Exception):
-    """Report the failing phase or batch after rolling back the import."""
+    """Ошибка импорта с указанием этапа или пакета после отката."""
 
 
 def assignment_batches(
     assignments: list[CourierAssignment], batch_size: int
 ) -> Iterator[tuple[CourierAssignment, ...]]:
-    """Schedule each reservation after both its courier and order predecessors."""
+    """Упорядочивает назначения после предыдущих назначений того же заказа и курьера."""
     waves: dict[int, list[CourierAssignment]] = defaultdict(list)
     next_courier: dict[int, int] = defaultdict(int)
     next_order: dict[int, int] = defaultdict(int)
@@ -55,7 +55,7 @@ def assignment_batches(
 
 
 async def finish_import(session: AsyncSession) -> None:
-    """Restart identity sequences transactionally after explicit IDs and refresh totals."""
+    """Синхронизирует счётчики идентификаторов и обновляет итоги в транзакции."""
     for model in (
         User,
         ServiceZone,
@@ -75,7 +75,7 @@ async def finish_import(session: AsyncSession) -> None:
 async def bulk_load_data(
     session: AsyncSession, dataset: GeneratedDataset, *, batch_size: int = 1_000
 ) -> LoadResult:
-    """Load into an empty database ending in _demo or _load and replay order transitions."""
+    """Наполняет пустую базу с суффиксом _demo или _load и воспроизводит переходы заказов."""
     if not 1 <= batch_size <= 5_000:
         raise DataLoadError("Batch size must be between 1 and 5000")
     batches = 0

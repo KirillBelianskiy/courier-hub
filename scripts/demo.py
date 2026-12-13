@@ -1,4 +1,4 @@
-"""Run three complete HTTP workflows against the local, seeded demo database."""
+"""Три сквозных HTTP-сценария на локальной демонстрационной базе."""
 
 import asyncio
 from datetime import datetime, timedelta
@@ -11,13 +11,13 @@ from app.core.config import get_settings
 
 
 def check(condition: bool, message: str) -> None:
-    """Keep checks enabled even when Python runs with optimization."""
+    """Выполняет проверку даже при запуске Python с оптимизацией."""
     if not condition:
         raise RuntimeError(message)
 
 
 async def demonstrate(client: httpx.AsyncClient, password: str, timezone: str) -> None:
-    """Exercise only public HTTP operations, never the application's database session."""
+    """Прогоняет сценарии через публичный HTTP API."""
     health = await client.get("/health")
     check(
         health.status_code == 200 and health.headers.get("X-Courier-Demo") == "1",
@@ -187,7 +187,7 @@ async def demonstrate(client: httpx.AsyncClient, password: str, timezone: str) -
 
 
 async def main() -> None:
-    """Refuse remote hosts, redirects and ordinary databases."""
+    """Запускает сценарии только через локальный HTTP на демонстрационной базе."""
     settings = get_settings()
     if not settings.db_name.endswith("_demo") or not settings.demo_password:
         raise SystemExit("Требуются отдельная БД *_demo и DEMO_PASSWORD")

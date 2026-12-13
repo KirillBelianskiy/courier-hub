@@ -1,4 +1,4 @@
-"""Terminal delivery outcome persistence."""
+"""Модель итогового результата доставки."""
 
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 
 class DeliveryAttempt(Base):
-    """Record the single final outcome against the assignment that performed it."""
+    """Единственный итог доставки со ссылкой на назначение фактического исполнителя."""
 
     __tablename__ = "delivery_attempts"
     __table_args__ = (

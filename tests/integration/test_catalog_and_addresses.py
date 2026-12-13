@@ -1,4 +1,4 @@
-"""Test catalog mutations and immutable customer address revisions."""
+"""Проверки справочников и неизменяемых версий адресов."""
 
 import pytest
 from httpx import AsyncClient
@@ -8,7 +8,7 @@ from tests.sample import DEMO_PASSWORD, login, new_order
 
 @pytest.mark.asyncio
 async def test_catalog_crud(api_client: AsyncClient, operators: dict[str, int]) -> None:
-    """Create, read, update and list catalog entries through the dispatcher API."""
+    """Проверяет создание, чтение, изменение и список записей через API диспетчера."""
     headers = await login(api_client, "dispatcher")
     zone = await api_client.post("/zones", headers=headers, json={"code": "c", "name": "East"})
     assert zone.status_code == 201, zone.text
@@ -43,7 +43,7 @@ async def test_catalog_crud(api_client: AsyncClient, operators: dict[str, int]) 
 async def test_customer_address_lifecycle(
     api_client: AsyncClient, operators: dict[str, int]
 ) -> None:
-    """Create, modify, archive and filter customer addresses."""
+    """Проверяет создание, замену, архивацию и фильтрацию адресов клиента."""
     headers = await login(api_client, "customer")
     payload = {"zone_id": 1, "street": "Test Way", "building": "39"}
     address = await api_client.post("/addresses", headers=headers, json=payload)
@@ -66,7 +66,7 @@ async def test_customer_address_lifecycle(
 async def test_order_retains_original_addresses(
     api_client: AsyncClient, operators: dict[str, int]
 ) -> None:
-    """Read the same geographic fields after replacing a visible address revision."""
+    """Проверяет сохранение исходного адреса в заказе после замены версии."""
     order_id = await new_order(api_client)
     headers = await login(api_client, "customer")
     replacement = await api_client.post(
@@ -82,7 +82,7 @@ async def test_order_retains_original_addresses(
 
 @pytest.mark.asyncio
 async def test_signup_login_and_no_role_escalation(api_client: AsyncClient) -> None:
-    """Register customers, reject duplicate emails and keep password hashes private."""
+    """Проверяет регистрацию, уникальность почты и отсутствие хеша пароля в ответах."""
     payload = {
         "email": "signup@example.com",
         "password": DEMO_PASSWORD,

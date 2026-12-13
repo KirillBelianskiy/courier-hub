@@ -1,4 +1,4 @@
-"""Run the full test suite on the dedicated Compose PostgreSQL instance."""
+"""Полный прогон тестов на отдельном экземпляре PostgreSQL в Compose."""
 
 import os
 import subprocess
@@ -9,7 +9,7 @@ from sqlalchemy import URL
 
 
 def main() -> None:
-    """Build the connection URL without printing credentials or passing them as CLI args."""
+    """Создаёт URL подключения без вывода секретов и передачи их в аргументах команды."""
     load_dotenv()
     url = URL.create(
         "postgresql+asyncpg",

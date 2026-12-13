@@ -1,4 +1,4 @@
-"""Exercise the public order lifecycle using role-scoped HTTP requests."""
+"""Проверки жизненного цикла заказа через HTTP от имени разных ролей."""
 
 import pytest
 from httpx import AsyncClient
@@ -10,7 +10,7 @@ from tests.sample import assign_order, login, new_order, order_payload
 async def test_create_order_and_parcels(
     api_client: AsyncClient, operators: dict[str, int]
 ) -> None:
-    """Keep parcel positions, recipient details and the initial status event."""
+    """Проверяет позиции посылок, получателя и первое событие истории."""
     order_id = await new_order(api_client)
     headers = await login(api_client, "customer")
     response = await api_client.get(f"/orders/{order_id}", headers=headers)
@@ -24,7 +24,7 @@ async def test_create_order_and_parcels(
 
 @pytest.mark.asyncio
 async def test_assign_courier(api_client: AsyncClient, operators: dict[str, int]) -> None:
-    """Reserve the courier, list assigned work and deny assignment to customers."""
+    """Проверяет назначение, список работ курьера и запрет назначения для клиента."""
     order_id = await new_order(api_client)
     await assign_order(api_client, order_id)
     response = await api_client.get(
@@ -44,7 +44,7 @@ async def test_assign_courier(api_client: AsyncClient, operators: dict[str, int]
 
 @pytest.mark.asyncio
 async def test_pickup_and_complete(api_client: AsyncClient, operators: dict[str, int]) -> None:
-    """Confirm pickup, register handover, and read the one terminal result."""
+    """Проверяет забор, вручение и чтение единственного результата."""
     order_id = await new_order(api_client)
     assignment_id = await assign_order(api_client, order_id)
     headers = await login(api_client, "courier")
@@ -66,7 +66,7 @@ async def test_pickup_and_complete(api_client: AsyncClient, operators: dict[str,
 
 @pytest.mark.asyncio
 async def test_fail_only_after_return(api_client: AsyncClient, operators: dict[str, int]) -> None:
-    """Retain active work until a return and reason are explicitly confirmed."""
+    """Проверяет сохранение активной работы до подтверждения возврата с причиной."""
     order_id = await new_order(api_client)
     await assign_order(api_client, order_id)
     headers = await login(api_client, "courier")
@@ -92,7 +92,7 @@ async def test_fail_only_after_return(api_client: AsyncClient, operators: dict[s
 
 @pytest.mark.asyncio
 async def test_cancel_before_pickup(api_client: AsyncClient, operators: dict[str, int]) -> None:
-    """Cancel assigned work and make the released courier eligible again."""
+    """Проверяет отмену заказа и освобождение назначенного курьера."""
     order_id = await new_order(api_client)
     await assign_order(api_client, order_id)
     response = await api_client.post(
@@ -107,7 +107,7 @@ async def test_cancel_before_pickup(api_client: AsyncClient, operators: dict[str
 async def test_reject_cancel_after_pickup(
     api_client: AsyncClient, operators: dict[str, int]
 ) -> None:
-    """Reject cancellation after pickup and preserve IN_TRANSIT."""
+    """Проверяет запрет отмены после забора и сохранение статуса IN_TRANSIT."""
     order_id = await new_order(api_client)
     await assign_order(api_client, order_id)
     await api_client.post(
@@ -125,7 +125,7 @@ async def test_reject_cancel_after_pickup(
 async def test_reassignment_and_unassignment(
     api_client: AsyncClient, operators: dict[str, int]
 ) -> None:
-    """Keep both historical assignments while releasing or replacing the expected one."""
+    """Проверяет сохранение истории обоих назначений при замене и снятии."""
     order_id = await new_order(api_client)
     old_id = await assign_order(api_client, order_id)
     route = f"/dispatch/orders/{order_id}"
@@ -153,7 +153,7 @@ async def test_reassignment_and_unassignment(
 async def test_replace_parcels_is_atomic_and_scoped(
     api_client: AsyncClient, operators: dict[str, int]
 ) -> None:
-    """An unauthorized or overweight replacement preserves the previous contents."""
+    """Проверяет сохранение состава при чужом запросе или превышении лимита веса."""
     order = await new_order(api_client)
     customer = await login(api_client, "customer")
     path = f"/orders/{order}"

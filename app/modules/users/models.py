@@ -1,4 +1,4 @@
-"""User account persistence."""
+"""Модель учётной записи пользователя."""
 
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 
 class User(Base):
-    """Represent credentials and the application role of a user."""
+    """Учётная запись с данными для входа и прикладной ролью."""
 
     __tablename__ = "users"
     __table_args__ = (

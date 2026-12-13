@@ -1,1 +1,1 @@
-"""App package."""
+"""Приложение Courier Hub."""

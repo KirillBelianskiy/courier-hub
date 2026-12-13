@@ -1,4 +1,4 @@
-"""Coordinate customer registration and authentication."""
+"""Сервис регистрации и входа."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -23,14 +23,14 @@ PASSWORD_HASH = PasswordHash.recommended()
 
 @dataclass(slots=True)
 class AuthService:
-    """Coordinate customer registration and authentication."""
+    """Регистрация клиентов, проверка паролей и работа с JWT."""
 
     session: AsyncSession
     users: UserRepository
     settings: Settings
 
     async def register(self, payload: CustomerRegistration) -> UserRead:
-        """Register a customer and raise StateConflict for an existing email."""
+        """Регистрирует клиента или вызывает StateConflict при повторе адреса почты."""
         hashed = await run_in_threadpool(self.hash_password, payload.password)
         async with self.session.begin():
             account = await self.users.create(
@@ -42,7 +42,7 @@ class AuthService:
             return UserRead.model_validate(account)
 
     async def authenticate(self, payload: LoginRequest) -> AccessToken:
-        """Issue a token or reject invalid credentials and inactive accounts."""
+        """Выдаёт токен после проверки пароля и активности учётной записи."""
         user = await self.users.get_by_email(str(payload.email).lower())
         password_hash = user.password_hash if user is not None else None
         if password_hash is None:
@@ -55,7 +55,7 @@ class AuthService:
         return self.create_access_token(Actor(user.id, user.role))
 
     def create_access_token(self, actor: Actor) -> AccessToken:
-        """Encode the subject, role, timing, issuer and audience claims."""
+        """Кодирует в токене идентификатор, роль, время, издателя и получателя."""
         secret = self.settings.jwt_secret
         if secret is None or len(secret.get_secret_value().encode()) < 32:
             raise DatabaseUnavailable("Authentication is not configured")
@@ -76,7 +76,7 @@ class AuthService:
         return AccessToken(access_token=token, expires_in=int(lifetime.total_seconds()))
 
     def verify_access_token(self, token: str) -> AccessClaims:
-        """Verify the signature and claims or raise AuthenticationError."""
+        """Проверяет подпись и поля токена или вызывает AuthenticationError."""
         secret = self.settings.jwt_secret
         if secret is None or len(secret.get_secret_value().encode()) < 32:
             raise DatabaseUnavailable("Authentication is not configured")
@@ -109,11 +109,11 @@ class AuthService:
             raise AuthenticationError("Invalid access token") from exc
 
     def hash_password(self, password: SecretStr) -> str:
-        """Produce the Argon2 password hash for a new account."""
+        """Вычисляет хеш пароля новой учётной записи с помощью Argon2."""
         return PASSWORD_HASH.hash(password.get_secret_value())
 
     def verify_password(self, password: SecretStr, password_hash: str) -> bool:
-        """Check a password against its stored Argon2 hash."""
+        """Проверяет пароль по сохранённому хешу Argon2."""
         try:
             return PASSWORD_HASH.verify(password.get_secret_value(), password_hash)
         except UnknownHashError:

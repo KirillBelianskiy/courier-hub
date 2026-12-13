@@ -1,4 +1,4 @@
-"""Common query operations shared by the concrete repositories."""
+"""Общие операции для запросов репозиториев."""
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,7 +14,7 @@ async def paginate[T](
     query: PageQuery,
     *sort_columns: SQLColumnExpression[object],
 ) -> RepositoryPage[T]:
-    """Count filtered rows and load a page using a deterministic sort."""
+    """Подсчитывает записи после фильтрации и загружает страницу в стабильном порядке."""
     count = await session.scalar(
         select(func.count()).select_from(statement.order_by(None).subquery())
     )

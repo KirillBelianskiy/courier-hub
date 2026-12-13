@@ -1,4 +1,4 @@
-"""Coordinate orders."""
+"""Операции жизненного цикла заказа."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -30,7 +30,7 @@ from app.modules.service_levels.repository import ServiceLevelRepository
 
 @dataclass(slots=True)
 class OrderService:
-    """Coordinate orders."""
+    """Сервис оформления, редактирования и отмены заказов."""
 
     session: AsyncSession
     orders: OrderRepository
@@ -38,7 +38,7 @@ class OrderService:
     deliveries: DeliveryRepository
 
     async def create_order(self, actor: Actor, payload: OrderCreate) -> OrderRead:
-        """Create an order and its complete parcel list or roll back on failed validation."""
+        """Создаёт заказ и все посылки в одной транзакции с откатом при ошибке проверки."""
         ensure_role(actor, UserRole.CUSTOMER)
         async with self.session.begin():
             await self.orders.lock_route(
@@ -60,17 +60,17 @@ class OrderService:
             return await self.get_order(actor, order.id)
 
     async def get_order(self, actor: Actor, order_id: int) -> OrderRead:
-        """Read authorized order details or raise ResourceNotFound."""
+        """Возвращает доступный пользователю заказ или вызывает ResourceNotFound."""
         return OrderRead.model_validate(
             require_found(await self.orders.get_visible(order_id, actor))
         )
 
     async def get_orders(self, actor: Actor, query: OrderQuery) -> Page[OrderSummary]:
-        """Page through owned, assigned or dispatcher-visible orders according to role."""
+        """Возвращает страницу заказов, доступных пользователю по его роли."""
         return project_page(await self.orders.list_page(actor, query), OrderSummary, query)
 
     async def update_order(self, actor: Actor, order_id: int, payload: OrderUpdate) -> OrderRead:
-        """Replace parcels and service before first assignment or raise StateConflict."""
+        """Заменяет посылки и тариф до первого назначения или вызывает StateConflict."""
         ensure_role(actor, UserRole.CUSTOMER)
         async with self.session.begin():
             order = require_found(await self.orders.lock_owned(order_id, actor.user_id))
@@ -84,7 +84,7 @@ class OrderService:
             return await self.get_order(actor, order_id)
 
     async def cancel_order(self, actor: Actor, order_id: int) -> OrderSummary:
-        """Cancel an owned order before pickup and close its active assignment atomically."""
+        """Отменяет заказ клиента до забора и закрывает активное назначение в одной транзакции."""
         ensure_role(actor, UserRole.CUSTOMER)
         async with self.session.begin():
             await self.orders.call_cancel_order(order_id, actor.user_id)
@@ -95,7 +95,7 @@ class OrderService:
     async def get_order_history(
         self, actor: Actor, order_id: int, query: PageQuery
     ) -> Page[OrderStatusRead]:
-        """Read status changes after checking visibility of the order."""
+        """Проверяет доступ к заказу и возвращает историю его статусов."""
         require_found(await self.orders.get_visible(order_id, actor))
         return project_page(
             await self.orders.get_status_history(order_id, query), OrderStatusRead, query
@@ -108,7 +108,7 @@ class OrderService:
         return level
 
     async def get_order_result(self, actor: Actor, order_id: int) -> DeliveryAttemptRead:
-        """Read a terminal outcome for an order visible to the caller."""
+        """Возвращает итог доставки доступного пользователю заказа."""
         require_found(await self.orders.get_visible(order_id, actor))
         return DeliveryAttemptRead.model_validate(
             require_found(await self.deliveries.get_for_order(order_id), "No terminal outcome")

@@ -1,4 +1,4 @@
-"""Read process settings and build role-specific database URLs."""
+"""Настройки приложения и параметры подключений к базе данных."""
 
 from functools import lru_cache
 from typing import Annotated
@@ -10,7 +10,7 @@ from sqlalchemy import URL
 
 
 class Settings(BaseSettings):
-    """Hold deployment settings read from the environment or local .env file."""
+    """Настройки из переменных окружения и локального файла .env."""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     city_timezone: str = "Europe/Moscow"
 
     def database_url(self, *, migration: bool = False) -> URL:
-        """Build an async PostgreSQL URL with credentials for the selected role."""
+        """Формирует URL асинхронного подключения к PostgreSQL для выбранной роли."""
         password = self.db_migration_password if migration else self.db_app_password
         username = self.db_migration_user if migration else self.db_app_user
         if password is None or not password.get_secret_value():
@@ -48,7 +48,7 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Reuse one validated settings instance for the process."""
+    """Возвращает один экземпляр проверенных настроек на процесс."""
     return Settings()
 
 

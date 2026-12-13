@@ -1,4 +1,4 @@
-"""Add indexes for dispatch queues and selective report periods."""
+"""Индексы для очередей диспетчера и отчётов за период."""
 
 from alembic import op
 
@@ -9,11 +9,11 @@ down_revision = "0002_address_archiving"
 
 
 def upgrade() -> None:
-    """Index the three representative query access patterns."""
+    """Добавляет индексы для трёх типовых запросов."""
     run_sql("0003/performance_candidates.sql")
 
 
 def downgrade() -> None:
-    """Drop optional report indexes while preserving invariant indexes."""
+    """Удаляет индексы отчётов, сохраняя индексы целостности."""
     for name in ("ix_orders_pending_due", "ix_assignments_active_time", "ix_attempts_finished_at"):
         op.execute(f"DROP INDEX courier.{name}")

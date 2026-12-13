@@ -1,4 +1,4 @@
-"""Operational queues, analytical filters and result DTOs."""
+"""Схемы очередей, фильтров и отчётов."""
 
 from datetime import date
 from decimal import Decimal
@@ -20,7 +20,7 @@ EvaluationTime = Annotated[
 
 
 class OperationsQuery(PageQuery):
-    """Scope the operational queues to a destination zone and evaluation instant."""
+    """Фильтры очереди по зоне назначения и времени оценки просрочки."""
 
     destination_zone_id: EntityId | None = None
     as_of: EvaluationTime = None
@@ -28,7 +28,7 @@ class OperationsQuery(PageQuery):
 
 
 class ReportPeriod(PageQuery):
-    """Scope a report to local calendar days in a half-open range."""
+    """Границы отчёта по местным календарным дням с исключением последнего дня."""
 
     date_from: date = Field(description="Первый день по времени города")
     date_to: date = Field(description="Правая граница, день исключён")
@@ -36,13 +36,13 @@ class ReportPeriod(PageQuery):
 
 
 class CourierRankingQuery(ReportPeriod):
-    """Include couriers with enough observed deliveries for comparison."""
+    """Минимальное число доставок для включения курьера в рейтинг."""
 
     min_attempts: Annotated[int, Field(ge=1, le=2_147_483_647)] = 3
 
 
 class ZoneWorkloadQuery(PageQuery):
-    """Evaluate deadlines against the current destination zone backlog."""
+    """Фильтры текущей нагрузки и времени оценки просрочки по зонам."""
 
     destination_zone_id: EntityId | None = None
     as_of: EvaluationTime = None
@@ -50,7 +50,7 @@ class ZoneWorkloadQuery(PageQuery):
 
 
 class ActiveDeliveryRow(OrderSummary):
-    """Identify an active reservation or picked-up delivery and its route."""
+    """Активная доставка, её назначение и маршрут."""
 
     assignment_id: EntityId
     courier_id: EntityId
@@ -61,7 +61,7 @@ class ActiveDeliveryRow(OrderSummary):
 
 
 class PendingOrderRow(OrderSummary):
-    """Describe an order waiting for a dispatcher assignment."""
+    """Заказ, ожидающий назначения диспетчером."""
 
     waiting_minutes: Decimal
     parcel_count: int
@@ -70,7 +70,7 @@ class PendingOrderRow(OrderSummary):
 
 
 class CourierPerformanceRow(ReadModel):
-    """Count completed and failed deliveries for the actual courier."""
+    """Число успешных и неудачных доставок фактического исполнителя."""
 
     courier_id: EntityId
     successful: int
@@ -79,7 +79,7 @@ class CourierPerformanceRow(ReadModel):
 
 
 class OnTimeDeliveryRow(ReadModel):
-    """Measure on-time successful deliveries by destination zone and service type."""
+    """Доля успешных доставок в срок по зоне назначения и тарифу."""
 
     destination_zone_id: EntityId
     service_level_id: EntityId
@@ -89,7 +89,7 @@ class OnTimeDeliveryRow(ReadModel):
 
 
 class AverageDeliveryTimeRow(ReadModel):
-    """Summarize elapsed order-to-completion time by service level."""
+    """Среднее время от создания заказа до вручения по тарифу."""
 
     service_level_id: EntityId
     delivered: int
@@ -97,14 +97,14 @@ class AverageDeliveryTimeRow(ReadModel):
 
 
 class CourierRankingRow(CourierPerformanceRow):
-    """Rank qualifying couriers using historical terminal outcomes."""
+    """Позиция курьера в рейтинге по итогам доставок."""
 
     rank: int
     on_time_successful: int
 
 
 class DailyDeliveryRow(ReadModel):
-    """Show daily terminal outcomes and their change from the preceding day."""
+    """Итоги доставок за день и изменение к предыдущему дню."""
 
     day: date
     successful: int
@@ -115,7 +115,7 @@ class DailyDeliveryRow(ReadModel):
 
 
 class ZoneWorkloadRow(ReadModel):
-    """Show the open queue and overdue subset for each destination zone."""
+    """Текущая очередь заказов и просрочки по зоне назначения."""
 
     zone_id: EntityId
     waiting_orders: int
@@ -127,7 +127,7 @@ class ZoneWorkloadRow(ReadModel):
 
 
 class RefreshResult(ReadModel):
-    """Record the materialized view refresh completion time."""
+    """Время завершения обновления материализованного представления."""
 
     view_name: Literal["mv_zone_daily_statistics"]
     refreshed_at: AwareDatetime

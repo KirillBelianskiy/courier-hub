@@ -1,10 +1,10 @@
-"""Shared API and database enumerations."""
+"""Общие перечисления API и базы данных."""
 
 from enum import StrEnum
 
 
 class UserRole(StrEnum):
-    """Application roles carried by accounts."""
+    """Роли учётных записей."""
 
     CUSTOMER = "CUSTOMER"
     COURIER = "COURIER"
@@ -12,7 +12,7 @@ class UserRole(StrEnum):
 
 
 class OrderStatus(StrEnum):
-    """Persisted states of a delivery order."""
+    """Статусы заказа на доставку."""
 
     CREATED = "CREATED"
     ASSIGNED = "ASSIGNED"
@@ -23,14 +23,14 @@ class OrderStatus(StrEnum):
 
 
 class DeliveryOutcome(StrEnum):
-    """Terminal outcomes recorded for attempts."""
+    """Итоги попыток доставки."""
 
     DELIVERED = "DELIVERED"
     FAILED = "FAILED"
 
 
 class AssignmentEndReason(StrEnum):
-    """Reasons for closing an assignment."""
+    """Причины закрытия назначения."""
 
     UNASSIGNED = "UNASSIGNED"
     REASSIGNED = "REASSIGNED"
@@ -39,7 +39,7 @@ class AssignmentEndReason(StrEnum):
 
 
 class AuditAction(StrEnum):
-    """Row-level operations captured in the audit log."""
+    """Операции над строками, фиксируемые в журнале аудита."""
 
     INSERT = "INSERT"
     UPDATE = "UPDATE"
@@ -47,7 +47,7 @@ class AuditAction(StrEnum):
 
 
 class SortDirection(StrEnum):
-    """Direction of a collection sort."""
+    """Направление сортировки списка."""
 
     ASC = "asc"
     DESC = "desc"
