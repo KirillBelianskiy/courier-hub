@@ -33,7 +33,7 @@ seed: ## Наполнить пустую базу *_demo
 seed-load: ## Запустить отдельную БД и загрузить от 100 000 строк
 	$(LOAD) up --wait postgres
 	$(LOAD) run --rm --build migrate
-	$(LOAD) run --rm migrate python -m scripts.seed load --rows 100000 --seed 42
+	$(LOAD) run --rm migrate python -m scripts.seed load --rows 100000 --seed 42 --if-empty
 
 test: ## Pytest с покрытием, для postgres экспортируйте COURIER_TEST_ADMIN_DSN
 	$(UV) pytest --cov=app --cov=scripts --cov-report=term-missing $(ARGS)
@@ -54,7 +54,7 @@ format: ## Применить автоисправления Ruff и форма�
 demo: ## Проверить три сценария и отчёты через локальный HTTP
 	$(UV) python -m scripts.demo
 
-benchmark: ## Снять планы на нагрузочной базе и заполнить таблицу
+benchmark: seed-load ## Подготовить стенд, снять планы на нагрузочной базе и заполнить таблицу
 	DB_HOST=127.0.0.1 DB_NAME=courier_hub_load DB_PORT=$(LOAD_PORT) $(UV) python -m scripts.benchmark --update-doc
 
 down-extra: ## Остановить тестовую и нагрузочную БД, сохранить тома
@@ -67,5 +67,4 @@ verify: ## Полная проверка на новых пустых томах
 	$(MAKE) seed
 	$(MAKE) demo
 	$(MAKE) test-db
-	$(MAKE) seed-load
 	$(MAKE) benchmark

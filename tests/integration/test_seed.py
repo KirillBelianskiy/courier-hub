@@ -7,9 +7,11 @@ from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from scripts import seed
 from scripts.bulk_load import DataLoadError
 from scripts.generate_data import DatasetScale, GenerationPlan
 from scripts.seed import seed_database
+from tests.conftest import DatabaseFixture
 
 
 @pytest.mark.asyncio
@@ -78,3 +80,21 @@ async def test_repeat_http_demonstration(db_engine: AsyncEngine, api_client: Asy
         await seed_database(session, plan, demo_password=SecretStr(DEMO_PASSWORD))
     for _ in range(2):
         await demonstrate(api_client, DEMO_PASSWORD, "Europe/Moscow")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("test_database", ["demo"], indirect=True)
+async def test_seed_if_empty(
+    test_database: DatabaseFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Загружает пустую базу один раз и пропускает повторный импорт."""
+    await test_database.migrate("upgrade", "head")
+    monkeypatch.setattr(seed, "get_settings", lambda: test_database.settings)
+    plan = GenerationPlan(
+        scale=DatasetScale.STANDARD,
+        seed=42,
+        reference_at=datetime(2026, 12, 1, 12, tzinfo=UTC),
+    )
+    result = await seed.run(plan, 1000, if_empty=True)
+    assert result is not None and result.operational_rows >= 1000
+    assert await seed.run(plan, 1000, if_empty=True) is None

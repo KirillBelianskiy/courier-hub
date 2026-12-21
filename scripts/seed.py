@@ -6,9 +6,11 @@ import sys
 from datetime import datetime
 
 from pydantic import SecretStr
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import get_settings
+from app.modules.users.models import User
 from scripts.bulk_load import DataLoadError, LoadResult, bulk_load_data
 from scripts.generate_data import (
     DatasetScale,
@@ -38,7 +40,9 @@ async def seed_database(
     return await bulk_load_data(session, dataset, batch_size=batch_size)
 
 
-async def run(plan: GenerationPlan, batch_size: int) -> LoadResult:
+async def run(
+    plan: GenerationPlan, batch_size: int, *, if_empty: bool = False
+) -> LoadResult | None:
     """Выполняет импорт через отдельное подключение от имени роли миграций."""
     settings = get_settings()
     suffix = "_demo" if plan.scale == DatasetScale.STANDARD else "_load"
@@ -47,6 +51,10 @@ async def run(plan: GenerationPlan, batch_size: int) -> LoadResult:
     engine = create_async_engine(settings.database_url(migration=True))
     try:
         async with async_sessionmaker(engine)() as session:
+            if if_empty:
+                async with session.begin():
+                    if await session.scalar(select(User.id).limit(1)) is not None:
+                        return None
             return await seed_database(
                 session,
                 plan,
@@ -63,6 +71,7 @@ def main() -> None:
     """Читает параметры генерации и выводит число загруженных записей и пакетов."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scale", choices=tuple(DatasetScale))
+    parser.add_argument("--if-empty", action="store_true", help="Пропустить уже загруженную базу")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--rows", type=int)
     parser.add_argument("--batch-size", type=int, default=1_000)
@@ -78,9 +87,12 @@ def main() -> None:
             reference_at=datetime.fromisoformat(args.reference_at),
             **sizes,
         )
-        result = asyncio.run(run(plan, args.batch_size))
+        result = asyncio.run(run(plan, args.batch_size, if_empty=args.if_empty))
     except (DataLoadError, ValueError, RuntimeError) as exc:
         sys.exit(str(exc))
+    if result is None:
+        print("В базе уже есть пользователи. Повторная загрузка пропущена.")
+        return
     print(
         f"Loaded {result.operational_rows} operational rows in {result.batch_count} insert batches"
     )
