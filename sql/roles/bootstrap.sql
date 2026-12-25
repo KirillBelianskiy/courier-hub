@@ -8,19 +8,83 @@
 \getenv migration_password DB_MIGRATION_PASSWORD
 
 BEGIN;
-CREATE ROLE :"app_role" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
-    PASSWORD :'app_password';
-CREATE ROLE :"migration_role" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
-    PASSWORD :'migration_password';
 
-REVOKE ALL ON DATABASE :"db_name" FROM PUBLIC;
-GRANT CONNECT ON DATABASE :"db_name" TO :"app_role", :"migration_role";
-GRANT TEMPORARY ON DATABASE :"db_name" TO :"migration_role";
-REVOKE ALL ON SCHEMA public FROM PUBLIC;
+CREATE ROLE
+    :"app_role"
+LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
+PASSWORD :'app_password';
 
-CREATE SCHEMA courier AUTHORIZATION :"migration_role";
-GRANT USAGE ON SCHEMA courier TO :"app_role";
-ALTER ROLE :"app_role" IN DATABASE :"db_name" SET search_path TO courier;
-ALTER ROLE :"migration_role" IN DATABASE :"db_name" SET search_path TO pg_catalog;
-ALTER DEFAULT PRIVILEGES FOR ROLE :"migration_role" REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+CREATE ROLE
+    :"migration_role"
+LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
+PASSWORD :'migration_password';
+
+
+REVOKE
+    ALL
+ON DATABASE
+    :"db_name"
+FROM
+    PUBLIC;
+
+GRANT
+    CONNECT
+ON DATABASE
+    :"db_name"
+TO
+    :"app_role",
+    :"migration_role";
+
+GRANT
+    TEMPORARY
+ON DATABASE
+    :"db_name"
+TO
+    :"migration_role";
+
+REVOKE
+    ALL
+ON SCHEMA
+    public
+FROM
+    PUBLIC;
+
+
+CREATE SCHEMA
+    courier
+AUTHORIZATION
+    :"migration_role";
+
+GRANT
+    USAGE
+ON SCHEMA
+    courier
+TO
+    :"app_role";
+
+ALTER ROLE
+    :"app_role"
+IN DATABASE
+    :"db_name"
+SET
+    search_path
+TO
+    courier;
+
+ALTER ROLE
+    :"migration_role"
+IN DATABASE
+    :"db_name"
+SET
+    search_path
+TO
+    pg_catalog;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE
+    :"migration_role"
+REVOKE EXECUTE ON
+    FUNCTIONS
+FROM
+    PUBLIC;
+
 COMMIT;

@@ -1,3 +1,4 @@
+-- Dispatcher queue by assignment time; integrity indexes remain in both variants.
 EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
 SELECT
     id,

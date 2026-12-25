@@ -1,3 +1,4 @@
+-- A selective time window lets PostgreSQL use the attempt timestamp index.
 EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
 SELECT
     a.courier_id,
