@@ -61,7 +61,7 @@ def summarize(samples: list[dict[str, Any]]) -> dict[str, Any]:
 def update_document(result: dict[str, Any], path: Path) -> None:
     """Обновляет раздел документации с результатами завершённого замера."""
     start, end = "<!-- benchmark:start -->", "<!-- benchmark:end -->"
-    top, _, rest = path.read_text().partition(start)
+    top, _, rest = path.read_text(encoding="utf-8").partition(start)
     _, separator, bottom = rest.partition(end)
     if not separator:
         raise ValueError("Missing benchmark section in performance.md")
@@ -95,7 +95,9 @@ def update_document(result: dict[str, Any], path: Path) -> None:
             f"- `{name}` — индекс `{index}` {chosen}, "
             f"{result['index_bytes'][index]} байт. Изменение медианы {change:+.3f} мс.{sort}"
         )
-    path.write_text(top + start + "\n\n" + "\n".join(lines) + "\n\n" + end + bottom)
+    path.write_text(
+        top + start + "\n\n" + "\n".join(lines) + "\n\n" + end + bottom, encoding="utf-8"
+    )
 
 
 async def measure(
@@ -180,16 +182,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start", default="2026-11-17T00:00:00+03:00")
     parser.add_argument("--repeats", type=int, default=5)
-    parser.add_argument("--output", type=Path, default=Path("doc/performance-results.json"))
-    parser.add_argument("--update-doc", action="store_true")
+    parser.add_argument("--output", type=Path, default=Path("docs/performance-results.json"))
+    parser.add_argument("--update-docs", "--update-doc", action="store_true")
     args = parser.parse_args()
     start = datetime.fromisoformat(args.start)
     if start.tzinfo is None or args.repeats < 3:
         parser.error("Use a timezone-aware --start and at least three repeats")
     result = asyncio.run(run(start, args.repeats))
-    args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
-    if args.update_doc:
-        update_document(result, ROOT / "doc/performance.md")
+    args.output.write_text(
+        json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    if args.update_docs:
+        update_document(result, ROOT / "docs/performance.md")
     for name in NAMES:
         before = result["before"][name]["median_ms"]
         after = result["after"][name]["median_ms"]

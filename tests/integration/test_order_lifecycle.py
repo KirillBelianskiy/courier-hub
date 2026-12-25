@@ -1,7 +1,11 @@
 """Проверки жизненного цикла заказа через HTTP от имени разных ролей."""
 
+from datetime import datetime
+
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tests.sample import assign_order, login, new_order, order_payload
 
@@ -62,6 +66,33 @@ async def test_pickup_and_complete(api_client: AsyncClient, operators: dict[str,
         f"/orders/{order_id}/result", headers=await login(api_client, "customer")
     )
     assert result.status_code == 200 and result.json()["outcome"] == "DELIVERED"
+
+
+@pytest.mark.asyncio
+async def test_delivery_times_after_clock_moves_back(
+    api_client: AsyncClient, db_engine: AsyncEngine, operators: dict[str, int]
+) -> None:
+    """Проверяет забор и завершение, когда часы отстают от времени назначения."""
+    order_id = await new_order(api_client)
+    assignment_id = await assign_order(api_client, order_id)
+    async with db_engine.begin() as conn:
+        assigned = await conn.scalar(
+            text("""
+                UPDATE courier.courier_assignments
+                SET assigned_at = clock_timestamp() + interval '1 hour'
+                WHERE id = :id RETURNING assigned_at
+            """),
+            {"id": assignment_id},
+        )
+
+    headers = await login(api_client, "courier")
+    picked = await api_client.post(f"/deliveries/{order_id}/pickup", headers=headers)
+    assert picked.status_code == 200, picked.text
+    assert datetime.fromisoformat(picked.json()["picked_up_at"]) == assigned
+
+    completed = await api_client.post(f"/deliveries/{order_id}/complete", headers=headers)
+    assert completed.status_code == 201, completed.text
+    assert datetime.fromisoformat(completed.json()["finished_at"]) == assigned
 
 
 @pytest.mark.asyncio

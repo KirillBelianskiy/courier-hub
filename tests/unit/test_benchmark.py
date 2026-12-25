@@ -28,7 +28,9 @@ def test_representative_plan_and_report_boundaries(tmp_path: Path) -> None:
     assert summary["median_ms"] == summary["hit"] == 20
     assert summary["indexes"] == ["test_index"]
     doc = tmp_path / "report.md"
-    doc.write_text("head<!-- benchmark:start -->old<!-- benchmark:end -->tail")
+    doc.write_text(
+        "Начало<!-- benchmark:start -->old<!-- benchmark:end -->Конец", encoding="utf-8"
+    )
     results = dict.fromkeys(NAMES, summary)
     update_document(
         {
@@ -42,8 +44,8 @@ def test_representative_plan_and_report_boundaries(tmp_path: Path) -> None:
         },
         doc,
     )
-    report = doc.read_text()
-    assert report.startswith("head") and report.endswith("tail")
+    report = doc.read_text(encoding="utf-8")
+    assert report.startswith("Начало") and report.endswith("Конец")
     assert report.count("20.000") == 6 and "old" not in report
 
 
