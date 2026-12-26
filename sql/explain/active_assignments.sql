@@ -5,12 +5,7 @@ SELECT
     order_id,
     courier_id,
     assigned_at
-FROM
-    courier.courier_assignments
-WHERE
-    ended_at IS NULL
-ORDER BY
-    assigned_at,
-    id
-LIMIT
-    25
+FROM courier.courier_assignments
+WHERE ended_at IS NULL
+ORDER BY assigned_at, id
+LIMIT 25
