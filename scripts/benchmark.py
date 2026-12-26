@@ -192,8 +192,8 @@ def main() -> None:
     args.output.write_text(
         json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    if args.update_docs:
-        update_document(result, ROOT / "docs/performance.md")
+    # if args.update_docs:
+    #     update_document(result, ROOT / "docs/performance.md")
     for name in NAMES:
         before = result["before"][name]["median_ms"]
         after = result["after"][name]["median_ms"]
